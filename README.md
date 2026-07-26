@@ -2,9 +2,9 @@
 
 Disiplino is a Persian-first, mobile-first app for managing today. The product and technical source of truth live in [docs/README.md](docs/README.md).
 
-## Phase 0 status
+## Implemented status
 
-The workspace contains the Next.js frontend, FastAPI backend, PostgreSQL Docker service and persistence configuration. Product features are intentionally not implemented yet.
+The workspace contains the Next.js frontend, FastAPI backend, PostgreSQL Docker service and persistence configuration. The no-signup Profile onboarding, one-off Task vertical slice, Habit/Daily Journal, and read-only Calendar History are implemented; Goals, Reports, reminders, PWA and APK follow in later phases.
 
 ## Run with Docker
 
@@ -15,6 +15,8 @@ docker compose up --build
 
 - Frontend: `http://localhost:3000`
 - Backend health: `http://localhost:8000/api/v1/health`
+
+If either local port is in use, change `BACKEND_PORT` or `FRONTEND_PORT` in `.env`. When changing `BACKEND_PORT`, update `NEXT_PUBLIC_API_BASE_URL` to the same port before rebuilding the frontend image.
 
 `docker compose down` keeps the database and uploaded-media volumes. Do not use `docker compose down -v` unless intentionally deleting local data.
 

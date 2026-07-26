@@ -1,6 +1,11 @@
 import asyncio
 from logging.config import fileConfig
 
+import app.modules.daily_journal.models  # noqa: F401
+import app.modules.habits.models  # noqa: F401
+import app.modules.goals.models  # noqa: F401
+import app.modules.identity.models  # noqa: F401
+import app.modules.tasks.models  # noqa: F401
 from alembic import context
 from app.core.config import settings
 from app.core.database import Base
@@ -18,6 +23,7 @@ config.set_main_option("sqlalchemy.url", settings.database_url)
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
+# Import module-owned models before Alembic reads metadata so the registry is complete.
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,

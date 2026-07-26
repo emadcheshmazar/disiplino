@@ -1,6 +1,6 @@
 # مستندات دیسیپلینو
 
-این پوشه مرجع محصول و پروژه‌ی **Disiplino** است. اسکلت فاز ۰ شامل frontend، backend، dependencyهای محلی، Alembic و Docker Compose ایجاد شده؛ featureهای محصول هنوز پیاده‌سازی نشده‌اند.
+این پوشه مرجع محصول و پروژه‌ی **Disiplino** است. فاز ۰ شامل frontend، backend، dependencyهای محلی، Alembic، Docker Compose و Profile محلیِ بدون ثبت‌نام تکمیل شده است. فاز ۱ با Task، Today، Inbox، Details، Label، Subtask و Undo، فاز ۲ با Habit، Daily Journal و Calendar History و فاز ۳ با Goal (موعد، عکس و اقدام‌های متصل) و Task تکرارشونده تکمیل شده‌اند. از فاز ۴ مرور هفتگی آماده است و PWA/اعلان باقی مانده.
 
 ## منبع حقیقت و ترتیب خواندن
 
@@ -27,7 +27,7 @@
 | `PROJECT-STATE.md` | فازبندی، وضعیت و معیار کیفیت |
 | `AI-HISTORY.md` | لاگ زمان‌دار تغییرها و نتیجه‌ی اعتبارسنجی |
 | `codebase-map/README.md` | فهرست زنده مسیرهای واقعی |
-| `codebase-map/CURRENT-STRUCTURE.md` | مسیرها و مسئولیت فایل‌های موجود در فاز ۰ |
+| `codebase-map/CURRENT-STRUCTURE.md` | مسیرها و مسئولیت فایل‌های موجود |
 | `codebase-map/PLANNED-STRUCTURE.md` | ساختار هدف پیش از ایجاد کد |
 
 ## قانون به‌روزرسانی مستندات

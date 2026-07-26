@@ -17,7 +17,7 @@ C:\emad\disiplino\
 │   │   │   ├── habits/                 # تنظیم Habit در sheet و ثبت روزانه
 │   │   │   ├── calendar/               # History خواندنی روز/ماه
 │   │   │   ├── daily-journal/          # note و photo امروز
-│   │   │   ├── goals/                  # Goal سبک و Goal Progress
+│   │   │   ├── goals/                  # Goal سبک با موعد، عکس و اقدام‌های متصل
 │   │   │   ├── reports/                # مرور هفتگی
 │   │   │   └── settings/               # labels، settings و about
 │   │   ├── components/                 # primitiveهای UI مشترک و کوچک
@@ -31,7 +31,7 @@ C:\emad\disiplino\
 │   ├── app/
 │   │   ├── api/                        # routerها، dependencyها و HTTP schemaها
 │   │   ├── modules/
-│   │   │   ├── tasks/                  # شامل lifecycle، inbox state، TaskDayRecord و بستن روز
+│   │   │   ├── tasks/                  # شامل lifecycle، inbox state، TaskOccurrence و بستن روز
 │   │   │   ├── habits/
 │   │   │   ├── today/                  # read model Agenda
 │   │   │   ├── calendar/               # read-only History query
