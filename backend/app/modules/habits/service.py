@@ -30,9 +30,17 @@ class HabitService:
         weekdays: list[int],
         minimum_value: Decimal | None,
         unit: str | None,
+        client_id: UUID | None = None,
     ) -> Habit:
+        if client_id is not None:
+            existing = await self._repository.get_habit_by_id(
+                profile_id=profile_id, habit_id=client_id
+            )
+            if existing is not None:
+                return existing
         return await self._repository.create_habit(
             Habit(
+                **({"id": client_id} if client_id is not None else {}),
                 profile_id=profile_id,
                 title=title,
                 schedule=schedule,

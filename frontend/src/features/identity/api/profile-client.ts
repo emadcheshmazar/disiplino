@@ -74,13 +74,12 @@ export function getCurrentProfile(token: string): Promise<Profile> {
   });
 }
 
-export function updateCurrentProfile(token: string, displayName: string): Promise<Profile> {
-  return request<Profile>("/profiles/me", {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      [PROFILE_TOKEN_HEADER]: token,
-    },
-    body: JSON.stringify({ display_name: displayName }),
-  });
+export async function updateCurrentProfile(
+  _token: string,
+  displayName: string,
+): Promise<Profile> {
+  const { updateLocalProfileDisplayName } = await import(
+    "@/features/storage/repositories/profile-repository"
+  );
+  return updateLocalProfileDisplayName(displayName);
 }

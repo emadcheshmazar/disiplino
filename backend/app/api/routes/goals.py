@@ -26,8 +26,12 @@ def reminder_error_to_http_exception(error: NotificationDomainError) -> HTTPExce
 
 
 def goal_response(goal: Goal, rules: Sequence[ReminderRule]) -> GoalResponse:
+    active_actions = [action for action in goal.actions if action.deleted_at is None]
     return GoalResponse.model_validate(goal).model_copy(
-        update={"reminders": ReminderRuleResponse.from_rules(rules)}
+        update={
+            "actions": active_actions,
+            "reminders": ReminderRuleResponse.from_rules(rules),
+        }
     )
 
 

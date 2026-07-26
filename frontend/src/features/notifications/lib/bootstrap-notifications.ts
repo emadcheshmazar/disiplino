@@ -3,6 +3,10 @@ import {
   updateNotificationSettings,
 } from "@/features/notifications/api/notification-client";
 import {
+  isNativePushPlatform,
+  wireNativePushHandlers,
+} from "@/features/notifications/lib/native-push";
+import {
   flushQueuedNotificationActions,
   registerServiceWorker,
   writeSwBridgeState,
@@ -14,9 +18,13 @@ export async function bootstrapNotifications(input: {
   token: string;
   locale: AppLocale;
 }): Promise<void> {
-  await registerServiceWorker();
-  await writeSwBridgeState({ token: input.token, locale: input.locale });
-  await flushQueuedNotificationActions(input.token);
+  if (isNativePushPlatform()) {
+    await wireNativePushHandlers();
+  } else {
+    await registerServiceWorker();
+    await writeSwBridgeState({ token: input.token, locale: input.locale });
+    await flushQueuedNotificationActions(input.token);
+  }
 
   const deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   try {

@@ -9,6 +9,10 @@ import {
   getVapidPublicKey,
   updateNotificationSettings,
 } from "@/features/notifications/api/notification-client";
+import {
+  enableNativePush,
+  isNativePushPlatform,
+} from "@/features/notifications/lib/native-push";
 import { registerServiceWorker } from "@/features/notifications/lib/sw-bridge";
 
 export type PushSupportState =
@@ -18,7 +22,9 @@ export type PushSupportState =
   | "denied"
   | "ready"
   | "subscribed"
-  | "missing-vapid";
+  | "missing-vapid"
+  | "native-ready"
+  | "native-subscribed";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -70,6 +76,11 @@ export function usePushSubscription() {
 
   const refresh = useCallback(async () => {
     if (typeof window === "undefined") return;
+    if (isNativePushPlatform()) {
+      const token = loadProfileToken();
+      setState(token ? "native-ready" : "unsupported");
+      return;
+    }
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
       setState(isIosDevice() && !isStandaloneDisplay() ? "ios-uninstalled" : "unsupported");
       return;
@@ -122,6 +133,11 @@ export function usePushSubscription() {
     if (!token) return false;
     setIsBusy(true);
     try {
+      if (isNativePushPlatform()) {
+        const ok = await enableNativePush(token);
+        setState(ok ? "native-subscribed" : "denied");
+        return ok;
+      }
       const vapid = await getVapidPublicKey(token);
       if (!vapid.public_key) {
         setState("missing-vapid");

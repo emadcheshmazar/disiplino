@@ -41,7 +41,10 @@ async def create_label(
     service: Annotated[TaskService, Depends(get_task_service)],
 ) -> LabelResponse:
     label = await service.create_label(
-        profile_id=profile.id, title=payload.title, color=payload.color
+        profile_id=profile.id,
+        title=payload.title,
+        color=payload.color,
+        client_id=payload.id,
     )
     return LabelResponse.model_validate(label)
 

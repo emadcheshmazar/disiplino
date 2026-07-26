@@ -14,6 +14,7 @@ HabitUnit = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 
 
 class CreateHabitRequest(BaseModel):
+    id: UUID | None = None
     title: HabitTitle
     schedule: HabitSchedule = HabitSchedule.DAILY
     weekdays: list[int] = Field(default_factory=list)

@@ -9,7 +9,12 @@ from app.core.config import settings
 from app.core.database import AsyncSessionFactory
 from app.modules.notifications.dispatcher import DispatchResult, ReminderDispatcher
 from app.modules.notifications.materializer import MaterializationResult, ReminderMaterializer
-from app.modules.notifications.push import PushSender, WebPushSender
+from app.modules.notifications.push import (
+    CompositePushSender,
+    FcmSender,
+    PushSender,
+    WebPushSender,
+)
 from app.modules.notifications.repository import SQLAlchemyReminderSchedulingRepository
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -80,14 +85,20 @@ def build_reminder_scheduler() -> ReminderScheduler | None:
     """The scheduler this deployment should run, or nothing when it should not."""
     if settings.environment == "test" or not settings.enable_reminder_scheduler:
         return None
-    sender = WebPushSender(
-        public_key=settings.vapid_public_key,
-        private_key=settings.vapid_private_key,
-        subject=settings.vapid_subject,
+    sender = CompositePushSender(
+        web_push=WebPushSender(
+            public_key=settings.vapid_public_key,
+            private_key=settings.vapid_private_key,
+            subject=settings.vapid_subject,
+        ),
+        fcm=FcmSender(
+            project_id=settings.fcm_project_id,
+            service_account_json=settings.fcm_service_account_json,
+        ),
     )
     if not sender.is_configured:
         logger.warning(
-            "VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are not set: reminders will only reach the"
+            "Neither VAPID nor FCM credentials are set: reminders will only reach the"
             " in-app card, and no notification can arrive while the app is closed."
         )
     return ReminderScheduler(

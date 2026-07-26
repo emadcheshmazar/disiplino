@@ -14,7 +14,12 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+asyncpg://disiplino:disiplino_dev_password@localhost:5432/disiplino"
     )
-    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+    # Capacitor Android uses http://localhost; iOS WebView uses capacitor://localhost.
+    cors_origins: Annotated[list[str], NoDecode] = [
+        "http://localhost:3000",
+        "http://localhost",
+        "capacitor://localhost",
+    ]
     media_root: str = "./media"
     # Web Push only works with a VAPID key pair, base64url-encoded raw P-256 keys
     # as `npx web-push generate-vapid-keys` prints them.  Both stay empty by
@@ -22,8 +27,18 @@ class Settings(BaseSettings):
     vapid_public_key: str = ""
     vapid_private_key: str = ""
     vapid_subject: str = "mailto:reminders@disiplino.app"
+    # Firebase Cloud Messaging HTTP v1.  Either field empty means FCM is off;
+    # Web Push can still run alone.  FCM_SERVICE_ACCOUNT_JSON accepts a file path
+    # or the full service-account JSON string.
+    fcm_project_id: str = ""
+    fcm_service_account_json: str = ""
     enable_reminder_scheduler: bool = True
     reminder_tick_seconds: int = 60
+    # Optional account enrichment.  Profile tokens keep working without these;
+    # JWT is only issued after register/login.
+    jwt_secret: str = "dev-only-change-me-to-a-long-random-secret"
+    access_token_expire_minutes: int = 60
+    refresh_token_expire_days: int = 30
 
     @property
     def is_development(self) -> bool:

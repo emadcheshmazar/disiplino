@@ -106,6 +106,7 @@ async def create_task(
         recurrence_schedule=payload.recurrence_schedule,
         recurrence_weekdays=payload.recurrence_weekdays,
         due_time=payload.due_time,
+        client_id=payload.id,
     )
     try:
         rules = await notifications.sync_item_rules(
@@ -326,7 +327,10 @@ async def create_subtask(
 ) -> TaskResponse:
     try:
         task = await service.create_subtask(
-            profile_id=profile.id, task_id=task_id, title=payload.title
+            profile_id=profile.id,
+            task_id=task_id,
+            title=payload.title,
+            client_id=payload.id,
         )
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error

@@ -16,6 +16,44 @@
 - کار/ریسک بعدی:
 ```
 
+## 2026-07-26 — بازنویسی RELEASE-APK مسیر ایران
+
+- فاز: ۵
+- درخواست/هدف: راهنمای بیرون‌کد را دقیق و مرحله‌به‌مرحله بر اساس محدودیت گوگل‌پلی/FCM و مسیر کافه‌بازار بازنویسی کن؛ سپس commit/push و بالا آوردن اپ.
+- تغییر انجام‌شده: `docs/RELEASE-APK.md` با مسیر پیش‌فرض سرور HTTPS + APK signed + کافه‌بازار/دانلود مستقیم؛ FCM/Play اختیاری؛ نوتیف حداقل = کارت درون‌اپ.
+- تصمیم‌ها و دلیل: مخاطب ایران نباید به Firebase/Play وابسته باشد؛ منابع فارسی محدودیت پلی و مسیر پیشخوان بازار را تأیید می‌کنند.
+- اعتبارسنجی: سند بازبینی شد؛ گام بعدی عملیاتی کردن روی محیط کاربر.
+- مستندات به‌روزشده: `RELEASE-APK.md`، `AI-HISTORY.md`.
+- کار/ریسک بعدی: Local Notifications به‌عنوان زنگ بیرون‌اپ بدون گوگل.
+
+## 2026-07-26 — راهنمای انتشار APK و تکمیل باقی‌ماندهٔ پلن
+
+- فاز: ۵
+- درخواست/هدف: بستن todoهای باقی‌ماندهٔ پلن (precache/Capacitor/FCM/CORS که در کد بودند) و نوشتن داک مرحله‌به‌مرحلهٔ بیرون‌کد تا خروجی نهایی.
+- تغییر انجام‌شده:
+  - تأیید و تکمیل پل نیتیو FCM: اعلان سیستم در payload FCM، `wireNativePushHandlers`، اتصال به کارت درون‌اپ.
+  - سند جدید `docs/RELEASE-APK.md` با چک‌لیست سرور، VAPID، Firebase، `build:mobile`، نصب APK و عیب‌یابی.
+  - ارجاع از `docs/README.md` و `PROJECT-STATE`.
+- تصمیم‌ها و دلیل: خروجی «APK لایو روی گوشی» عمداً بیرون کد است؛ راهنما همان قرارداد عملیاتی را می‌بندد بدون ادعای deploy خودکار.
+- اعتبارسنجی: وجود SW precache، Capacitor android، CORS تست، FcmSender؛ lint هدف روی فایل‌های نوتیف.
+- مستندات به‌روزشده: `RELEASE-APK.md`، `README.md` (docs)، `PROJECT-STATE.md`، `AI-HISTORY.md`.
+- کار/ریسک بعدی: اجرای عملی `RELEASE-APK.md` روی محیط کاربر.
+
+## 2026-07-26 — local-first، Capacitor/APK، sync و حساب (هستهٔ فاز ۵)
+
+- فاز: ۵
+- درخواست/هدف: PWA/APK با کار آفلاین خواندن+نوشتن، همگام‌سازی با سرور، Capacitor اندروید و ثبت‌نام واقعی بدون حذف Profile ناشناس.
+- تغییر انجام‌شده:
+  - **شل آفلاین:** `sw.js` با precache و navigation fallback؛ CORS WebView؛ Docker nginx از قبل.
+  - **Capacitor:** `capacitor.config.ts`، پروژهٔ `android/`، `build:mobile`، Preferences و Push Notifications؛ کلاینت FCM در `native-push.ts`.
+  - **local-first:** Dexie `disiplino-domain`، دامنهٔ TS برای task/habit/calendar/reports، repositoryهای محلی + outbox، `sync-engine`، remap clientها.
+  - **بک‌اند:** `/sync/snapshot`، UUID idempotent، tombstoneها، `FcmSender`/`CompositePushSender`، `/auth/*` با JWT و اتصال Profile ناشناس.
+  - **تست:** Vitest parity دامنه؛ pytest برای auth/sync/cors.
+- تصمیم‌ها و دلیل: منطق دامنه در دو زبان با parity test؛ fire یادآور سمت سرور ماند تا Web Push/FCM یک منبع داشته باشند؛ `disiplino-sw` از دامنه جدا ماند.
+- اعتبارسنجی: frontend `build`/`test`؛ backend `pytest` کامل؛ eslint با ignore کردن `android/**`.
+- مستندات به‌روزشده: `PROJECT-STATE.md`، `ARCHITECTURE.md`، `AI-HISTORY.md`.
+- کار/ریسک بعدی: E2E آفلاین+sync، `google-services.json`/keystore، adaptive icon نهایی، APNs.
+
 ## 2026-07-26 — PWA و یادآور چندفاصله (پایان فاز ۴)
 
 - فاز: ۴

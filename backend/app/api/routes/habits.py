@@ -135,7 +135,9 @@ async def create_habit(
 ) -> HabitResponse:
     try:
         habit = await service.create(
-            profile_id=profile.id, **payload.model_dump(exclude={"reminders"})
+            profile_id=profile.id,
+            **payload.model_dump(exclude={"reminders", "id"}),
+            client_id=payload.id,
         )
     except HabitDomainError as error:
         raise habit_error_to_http_exception(error) from error

@@ -22,9 +22,10 @@
 | ORM/Migration | SQLAlchemy 2 + Alembic | مدل پایدار و migration نسخه‌دار |
 | Database | PostgreSQL | منبع پایدار داده‌های کاربر و گزارش‌های کوتاه |
 | عکس | volume پایدار محلی یا S3-compatible در production | جدایی فایل از عمر کانتینر |
-| PWA | Web Manifest + Service Worker | نصب‌پذیری و cache کنترل‌شده |
+| PWA | Web Manifest + Service Worker | نصب‌پذیری، precache شل و push |
+| دادهٔ کلاینت آفلاین | Dexie (`disiplino-domain`) + outbox | منبع حقیقت زمان اجرا روی دستگاه؛ sync با سرور |
 | i18n و theme | catalog محلی frontend + preference دستگاه | پشتیبانی فارسی RTL و انگلیسی LTR بدون ترجمه‌کردن داده‌ی کاربر |
-| APK آینده | Capacitor | بسته‌بندی همان frontend |
+| APK | Capacitor Android (`webDir: out`) | همان static export داخل WebView؛ FCM برای push نیتیو |
 | Redis | خارج از MVP | فقط در صورت نیاز اثبات‌شده به صف اعلان یا job پس‌زمینه |
 
 نسخه‌های دقیق در فاز ۰ پس از بررسی سازگاری انتخاب و در lockfile ثبت می‌شوند.
@@ -151,7 +152,7 @@ Invariantهای لازم:
 - occurrence recurring مانند occurrence one-off می‌تواند `closed_pending_review` شود؛ Habit هیچ‌گاه در این lifecycle نیست.
 - `archived_at` یک status نیست بلکه یک filter است: Task آرشیوشده از Inbox، Today، مرور روز قبل و materialize شدن recurring حذف می‌شود و فقط در query آرشیو دیده می‌شود. آرشیو با حذف نرم یکی نیست؛ حذف Undo کوتاه‌مدت دارد و آرشیو دائمی و بازگشت‌پذیر است.
 
-تمام transitionها در یک use case/domain service Backend اعتبارسنجی می‌شوند؛ frontend فقط action می‌فرستد و منبع حقیقت نیست.
+Transitionهای Task در Backend اعتبارسنجی می‌شوند و همان قواعد در TypeScript برای کار آفلاین پورت شده‌اند. قرارداد منبع حقیقت: **IndexedDB منبع حقیقت زمان اجرا برای همان دستگاه است؛ سرور منبع حقیقت ماندگار و داور نهایی است.** کلاینت mutation را محلی اعمال و در outbox می‌گذارد؛ پس از sync، اگر سرور رد کرد، وضعیت سرور پذیرفته می‌شود. fire یادآور (Web Push / FCM) عمداً سمت سرور می‌ماند.
 
 ### Agenda Item مشترک
 
@@ -184,8 +185,11 @@ API Today یک `AgendaItem` خواندنی برمی‌گرداند تا Task و 
 - mutation روی Calendar ممنوع است؛ History UI باید از نظر فنی read-only باقی بماند.
 - تمام surfaceهای frontend باید RTL-first، mobile-first و دارای target لمسی حداقل `44×44px` باشند؛ `UX-FOUNDATIONS.md` قرارداد UX مرجع است.
 - تاریخ نمایش‌داده‌شده برای کاربر جلالی/فارسی است؛ timezone و day_end_time در `NotificationSettings` نگه داشته می‌شوند و materializer یادآور لنگرها را در همان timezone می‌سازد.
-- PWA با `manifest.webmanifest` و Service Worker دست‌نویس (`public/sw.js`) نصب‌پذیر است. بک‌اند payload ساختاریافته می‌فرستد و SW متن fa/en را از catalog خودش می‌سازد؛ token، locale و apiBaseUrl از IndexedDB (`disiplino-sw`) خوانده می‌شوند چون SW به localStorage دسترسی ندارد.
-- Scheduler یادآور درون‌فرایندی در lifespan FastAPI با tick حدود ۶۰ ثانیه اجرا می‌شود (`enable_reminder_scheduler`). Materializer پنجرهٔ ۴۸ساعته را upsert می‌کند و Dispatcher با claim اتمیک ارسال می‌کند. Web Push با `pywebpush` پشت Protocol است تا FCM بعداً کنارش بنشیند. کلیدهای VAPID فقط از env می‌آیند؛ بدون آن‌ها اپ بالا می‌آید ولی فقط کارت درون‌اپ کار می‌کند.
+- PWA با `manifest.webmanifest` و Service Worker دست‌نویس (`public/sw.js`) نصب‌پذیر است: precache شل، navigation fallback، push و صف کنش آفلاین. بک‌اند payload ساختاریافته می‌فرستد و SW متن fa/en را از catalog خودش می‌سازد؛ token، locale و apiBaseUrl از IndexedDB جداگانهٔ `disiplino-sw` خوانده می‌شوند (هرگز با `disiplino-domain` قاطی نشود).
+- Frontend با `output: "export"` ساخته می‌شود و در Docker با nginx سرو می‌گردد؛ Capacitor همان `out/` را در WebView اندروید بسته‌بندی می‌کند (`npm run build:mobile`).
+- همگام‌سازی: `GET /sync/snapshot` برای pull؛ push از replay outbox روی endpointهای موجود. createها UUID کلاینت و idempotency می‌پذیرند؛ tombstone روی labels/subtasks/goal_actions/habit_logs حذف آفلاین را پایدار می‌کند.
+- Auth: Profile ناشناس با توکن نصب همچنان پایه است؛ `POST /auth/register|login|refresh` حساب ایمیل/پسورد و JWT اختیاری اضافه می‌کند و می‌تواند Profile موجود را بدون migration مخرب وصل کند.
+- Scheduler یادآور درون‌فرایندی در lifespan FastAPI با tick حدود ۶۰ ثانیه اجرا می‌شود (`enable_reminder_scheduler`). Materializer پنجرهٔ ۴۸ساعته را upsert می‌کند و Dispatcher با claim اتمیک ارسال می‌کند. `CompositePushSender` بین Web Push (`pywebpush`/VAPID) و FCM HTTP v1 انتخاب می‌کند. بدون VAPID/FCM اپ بالا می‌آید ولی فقط کارت درون‌اپ کار می‌کند.
 - reduced motion، keyboard navigation، screen-reader label و کنتراست WCAG AA بخشی از definition of done کامپوننت‌های مشترک‌اند.
 - رنگ، spacing، radius، elevation و تم روشن/تیره با semantic design token در frontend تعریف می‌شوند؛ انتخاب اولیه‌ی تم از `prefers-color-scheme` است و نباید منطق یا route جدیدی بسازد.
 - UI frontend فقط دو locale `fa` و `en` را ارائه می‌کند. locale فعال `lang` و `dir` ریشه را تعیین می‌کند؛ کامپوننت‌ها از CSS logical properties استفاده می‌کنند. تاریخ/عدد در client format می‌شوند و API فقط ISO/date valueهای language-neutral بازمی‌گرداند.
@@ -221,7 +225,7 @@ API Today یک `AgendaItem` خواندنی برمی‌گرداند تا Task و 
 
 این جداسازی به سرویس اجازه می‌دهد یک carry-over را با شناسه‌ی رخداد خودش complete/resolve کند؛ حتی وقتی همان Task تکراری برای امروز occurrence برنامه‌ریزی‌شده دارد. actionهای `complete`، `plan-today` و `resolve` یک `occurrence_id` اختیاری می‌پذیرند تا client هیچ‌گاه به حدس‌زدن رخداد متکی نباشد.
 
-- Web Push با VAPID پیاده‌سازی شده است. فاز بعدی برای APK: Capacitor + FCM (و در صورت نیاز iOS بومی، APNs با Mac و حساب توسعه‌دهندهٔ اپل). مدل `PushSubscription.provider` از حالا چندارائه‌دهنده است تا migration بعدی دردناک نباشد.
+- Web Push با VAPID و FCM با HTTP v1 پشت `CompositePushSender` پیاده‌سازی شده‌اند. Capacitor با `@capacitor/push-notifications` توکن را با `provider=fcm` ثبت می‌کند. APNs/iOS بومی همچنان نیازمند Mac و حساب اپل است؛ تا آن زمان PWA نصب‌شده مسیر آیفون است.
 - نیاز واقعی به Redis/worker برای صف اعلان هنوز اثبات نشده؛ scheduler تک‌worker با claim اتمیک کافی است.
 - محدودیت حجم/فرمت Daily Photo (۵MB، JPEG/PNG/WebP) بسته‌شده است.
 - زمان و روش اتصال Profile ناشناس به account واقعی پس از MVP

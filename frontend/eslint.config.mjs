@@ -12,7 +12,24 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Capacitor copies the static export into the native project; lint source only.
+    "android/**",
+    "ios/**",
   ]),
+  {
+    rules: {
+      // Local repositories keep the remote client signatures (`token` first) for
+      // drop-in wiring even when the local path does not read the token.
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

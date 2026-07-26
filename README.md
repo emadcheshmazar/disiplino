@@ -4,7 +4,20 @@ Disiplino is a Persian-first, mobile-first app for managing today. The product a
 
 ## Implemented status
 
-The workspace contains the Next.js frontend, FastAPI backend, PostgreSQL Docker service and persistence configuration. Profile onboarding, Tasks, Habits, Daily Journal, Calendar History, Goals, Weekly Reports, PWA and Web Push reminders are implemented. Capacitor/FCM APK packaging is the next phase.
+The workspace contains the Next.js frontend (static export + PWA), FastAPI backend, PostgreSQL Docker service and Capacitor Android project. Tasks, Habits, Journal, Calendar, Goals, Weekly Reports, Web Push reminders, local-first IndexedDB sync, email/password auth and FCM registration for the APK are implemented.
+
+## Android APK (Capacitor)
+
+Prerequisites: JDK 21, Android Studio/SDK. Point the build at a public HTTPS API (not `localhost` on the phone):
+
+```powershell
+Set-Location frontend
+$env:NEXT_PUBLIC_API_BASE_URL = "https://api.example.com/api/v1"
+npm run build:mobile
+npm run cap:open
+```
+
+Then assemble a debug/release APK in Android Studio. Add `android/app/google-services.json` for FCM (gitignored) and configure `FCM_PROJECT_ID` / `FCM_SERVICE_ACCOUNT_JSON` on the backend.
 
 ## Run with Docker
 

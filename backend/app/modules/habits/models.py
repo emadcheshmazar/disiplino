@@ -67,6 +67,7 @@ class HabitLog(Base):
     day: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     is_completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     value: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )

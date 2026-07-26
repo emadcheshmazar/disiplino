@@ -77,7 +77,10 @@ async def add_daily_photo(
 ) -> DailyPhotoResponse:
     try:
         _, photo = await service.add_photo(
-            profile_id=profile.id, day=day, data_url=payload.data_url
+            profile_id=profile.id,
+            day=day,
+            data_url=payload.data_url,
+            client_id=payload.id,
         )
     except DailyJournalError as error:
         raise journal_error_to_http_exception(error) from error

@@ -137,6 +137,7 @@ export function NotificationsPanel({ onNotice, onError }: Readonly<Notifications
   const statusLabel = (() => {
     switch (push.state) {
       case "subscribed":
+      case "native-subscribed":
         return t("pushStatusSubscribed");
       case "denied":
         return t("pushStatusDenied");
@@ -147,6 +148,7 @@ export function NotificationsPanel({ onNotice, onError }: Readonly<Notifications
       case "missing-vapid":
         return t("pushStatusMissingVapid");
       case "ready":
+      case "native-ready":
         return t("pushStatusReady");
       default:
         return t("loadingApp");
@@ -170,7 +172,9 @@ export function NotificationsPanel({ onNotice, onError }: Readonly<Notifications
             {t("installApp")}
           </button>
         ) : null}
-        {push.state === "ready" || push.state === "missing-vapid" ? (
+        {push.state === "ready" ||
+        push.state === "native-ready" ||
+        push.state === "missing-vapid" ? (
           <button
             className="primary-button primary-button--compact"
             type="button"
@@ -180,7 +184,7 @@ export function NotificationsPanel({ onNotice, onError }: Readonly<Notifications
             {push.isBusy ? t("saving") : t("enablePush")}
           </button>
         ) : null}
-        {push.state === "subscribed" ? (
+        {push.state === "subscribed" || push.state === "native-subscribed" ? (
           <div className="notifications-panel__row">
             <button className="secondary-button" type="button" disabled={push.isBusy} onClick={() => void handleDisablePush()}>
               {t("disablePush")}

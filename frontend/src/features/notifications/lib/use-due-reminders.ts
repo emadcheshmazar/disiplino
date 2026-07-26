@@ -9,13 +9,14 @@ import {
   disableReminderRule,
   getDueReminders,
 } from "@/features/notifications/api/notification-client";
+import { NATIVE_REMINDER_EVENT } from "@/features/notifications/lib/native-push";
 
 const POLL_MS = 60_000;
 
 interface PushPayloadReminder {
   kind?: string;
   title?: string;
-  offset_minutes?: number;
+  offset_minutes?: number | string;
   due_at?: string;
   scheduled_id?: string;
   rule_id?: string;
@@ -26,13 +27,14 @@ function payloadToDue(payload: PushPayloadReminder): DueReminder | null {
     return null;
   }
   const itemType = payload.kind === "habit" || payload.kind === "goal" ? payload.kind : "task";
+  const offset = Number(payload.offset_minutes ?? 0);
   return {
     scheduled_id: payload.scheduled_id,
     rule_id: payload.rule_id,
     item_type: itemType,
     item_id: "",
     title: payload.title,
-    offset_minutes: payload.offset_minutes ?? 0,
+    offset_minutes: Number.isFinite(offset) ? offset : 0,
     target_day: (payload.due_at ?? "").slice(0, 10),
     fire_at: payload.due_at ?? "",
     due_at: payload.due_at ?? "",
@@ -97,8 +99,11 @@ export function useDueReminders() {
       }
     }
 
-    function onMessage(event: MessageEvent) {
-      const data = event.data as { type?: string; reminder?: PushPayloadReminder; scheduledId?: string } | null;
+    function applyBridgeMessage(data: {
+      type?: string;
+      reminder?: PushPayloadReminder;
+      scheduledId?: string;
+    } | null) {
       if (!data) return;
       if (data.type === "reminder-due" && data.reminder) {
         const due = payloadToDue(data.reminder);
@@ -116,13 +121,30 @@ export function useDueReminders() {
       }
     }
 
+    function onMessage(event: MessageEvent) {
+      applyBridgeMessage(
+        event.data as { type?: string; reminder?: PushPayloadReminder; scheduledId?: string } | null,
+      );
+    }
+
+    function onNativeReminder(event: Event) {
+      const detail = (event as CustomEvent).detail as {
+        type?: string;
+        reminder?: PushPayloadReminder;
+        scheduledId?: string;
+      } | null;
+      applyBridgeMessage(detail);
+    }
+
     document.addEventListener("visibilitychange", onVisibility);
     navigator.serviceWorker?.addEventListener("message", onMessage);
+    window.addEventListener(NATIVE_REMINDER_EVENT, onNativeReminder);
     return () => {
       window.clearTimeout(startTimer);
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
       navigator.serviceWorker?.removeEventListener("message", onMessage);
+      window.removeEventListener(NATIVE_REMINDER_EVENT, onNativeReminder);
     };
   }, [refresh, upsert]);
 

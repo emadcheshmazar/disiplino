@@ -36,7 +36,16 @@ class TaskService:
         recurrence_schedule: RecurrenceSchedule | None = None,
         recurrence_weekdays: list[int] | None = None,
         due_time: time | None = None,
+        client_id: UUID | None = None,
     ) -> Task:
+        if client_id is not None:
+            existing = await self._repository.get_task_including_deleted(
+                profile_id=profile_id, task_id=client_id
+            )
+            if existing is not None:
+                if existing.status == TaskStatus.DELETED:
+                    raise TaskTransitionError("A deleted task already uses this id.")
+                return existing
         labels = await self._get_labels(profile_id=profile_id, label_ids=label_ids or [])
         is_recurring = recurrence_schedule is not None
         if is_recurring and day is None:
@@ -45,6 +54,7 @@ class TaskService:
         status = TaskStatus.TODAY_OPEN if day is not None else TaskStatus.INBOX
         task = await self._repository.create_task(
             Task(
+                **({"id": client_id} if client_id is not None else {}),
                 profile_id=profile_id,
                 kind=TaskKind.RECURRING if is_recurring else TaskKind.ONE_OFF,
                 title=title,
@@ -240,10 +250,29 @@ class TaskService:
         await self._repository.flush()
         return await self._get_task(profile_id=profile_id, task_id=task.id)
 
-    async def create_subtask(self, *, profile_id: UUID, task_id: UUID, title: str) -> Task:
+    async def create_subtask(
+        self,
+        *,
+        profile_id: UUID,
+        task_id: UUID,
+        title: str,
+        client_id: UUID | None = None,
+    ) -> Task:
         task = await self._get_task(profile_id=profile_id, task_id=task_id)
+        if client_id is not None:
+            existing = await self._repository.get_subtask(task_id=task.id, subtask_id=client_id)
+            if existing is not None:
+                if existing.deleted_at is not None:
+                    raise TaskTransitionError("A deleted subtask already uses this id.")
+                return await self._get_task(profile_id=profile_id, task_id=task.id)
+        active_count = sum(1 for subtask in task.subtasks if subtask.deleted_at is None)
         await self._repository.create_subtask(
-            Subtask(task_id=task.id, title=title, position=len(task.subtasks))
+            Subtask(
+                **({"id": client_id} if client_id is not None else {}),
+                task_id=task.id,
+                title=title,
+                position=active_count,
+            )
         )
         return await self._get_task(profile_id=profile_id, task_id=task.id)
 
@@ -259,7 +288,7 @@ class TaskService:
     ) -> Task:
         task = await self._get_task(profile_id=profile_id, task_id=task_id)
         subtask = await self._repository.get_subtask(task_id=task.id, subtask_id=subtask_id)
-        if subtask is None:
+        if subtask is None or subtask.deleted_at is not None:
             raise TaskNotFoundError
         if "title" in fields:
             subtask.title = title or ""
@@ -274,7 +303,12 @@ class TaskService:
             and is_completed
             and refreshed_task.status == TaskStatus.TODAY_OPEN
             and refreshed_task.subtasks
-            and all(item.completed_at is not None for item in refreshed_task.subtasks)
+            and all(
+                item.completed_at is not None
+                for item in refreshed_task.subtasks
+                if item.deleted_at is None
+            )
+            and any(item.deleted_at is None for item in refreshed_task.subtasks)
         ):
             open_occurrence = await self._find_latest_open_occurrence(task_id=refreshed_task.id)
             return await self._complete_task(task=refreshed_task, occurrence=open_occurrence)
@@ -283,17 +317,38 @@ class TaskService:
     async def delete_subtask(self, *, profile_id: UUID, task_id: UUID, subtask_id: UUID) -> Task:
         task = await self._get_task(profile_id=profile_id, task_id=task_id)
         subtask = await self._repository.get_subtask(task_id=task.id, subtask_id=subtask_id)
-        if subtask is None:
+        if subtask is None or subtask.deleted_at is not None:
             raise TaskNotFoundError
-        await self._repository.delete_subtask(subtask)
+        subtask.deleted_at = datetime.now(UTC)
+        await self._repository.flush()
         return await self._get_task(profile_id=profile_id, task_id=task.id)
 
     async def list_labels(self, *, profile_id: UUID) -> list[Label]:
         return await self._repository.list_labels(profile_id=profile_id)
 
-    async def create_label(self, *, profile_id: UUID, title: str, color: str) -> Label:
+    async def create_label(
+        self,
+        *,
+        profile_id: UUID,
+        title: str,
+        color: str,
+        client_id: UUID | None = None,
+    ) -> Label:
+        if client_id is not None:
+            existing = await self._repository.get_label(
+                profile_id=profile_id, label_id=client_id, include_deleted=True
+            )
+            if existing is not None:
+                if existing.deleted_at is not None:
+                    raise TaskTransitionError("A deleted label already uses this id.")
+                return existing
         return await self._repository.create_label(
-            Label(profile_id=profile_id, title=title, color=color)
+            Label(
+                **({"id": client_id} if client_id is not None else {}),
+                profile_id=profile_id,
+                title=title,
+                color=color,
+            )
         )
 
     async def update_label(
@@ -319,7 +374,8 @@ class TaskService:
         label = await self._repository.get_label(profile_id=profile_id, label_id=label_id)
         if label is None:
             raise TaskNotFoundError
-        await self._repository.delete_label(label)
+        label.deleted_at = datetime.now(UTC)
+        await self._repository.flush()
 
     async def resolve_review(
         self,

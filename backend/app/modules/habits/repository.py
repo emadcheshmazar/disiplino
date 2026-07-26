@@ -14,6 +14,8 @@ class HabitRepository(Protocol):
 
     async def get_habit(self, *, profile_id: UUID, habit_id: UUID) -> Habit | None: ...
 
+    async def get_habit_by_id(self, *, profile_id: UUID, habit_id: UUID) -> Habit | None: ...
+
     async def list_active_habits(self, *, profile_id: UUID) -> list[Habit]: ...
 
     async def get_log(self, *, habit_id: UUID, day: date) -> HabitLog | None: ...
@@ -41,6 +43,10 @@ class SQLAlchemyHabitRepository:
         )
         return cast(Habit | None, await self._session.scalar(statement))
 
+    async def get_habit_by_id(self, *, profile_id: UUID, habit_id: UUID) -> Habit | None:
+        statement = select(Habit).where(Habit.profile_id == profile_id, Habit.id == habit_id)
+        return cast(Habit | None, await self._session.scalar(statement))
+
     async def list_active_habits(self, *, profile_id: UUID) -> list[Habit]:
         statement = (
             select(Habit)
@@ -50,7 +56,11 @@ class SQLAlchemyHabitRepository:
         return list((await self._session.scalars(statement)).all())
 
     async def get_log(self, *, habit_id: UUID, day: date) -> HabitLog | None:
-        statement = select(HabitLog).where(HabitLog.habit_id == habit_id, HabitLog.day == day)
+        statement = select(HabitLog).where(
+            HabitLog.habit_id == habit_id,
+            HabitLog.day == day,
+            HabitLog.deleted_at.is_(None),
+        )
         return cast(HabitLog | None, await self._session.scalar(statement))
 
     async def create_log(self, log: HabitLog) -> HabitLog:
@@ -64,6 +74,7 @@ class SQLAlchemyHabitRepository:
             HabitLog.habit_id == habit_id,
             HabitLog.day <= until_day,
             HabitLog.is_completed.is_(True),
+            HabitLog.deleted_at.is_(None),
         )
         return set((await self._session.scalars(statement)).all())
 

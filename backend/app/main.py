@@ -55,7 +55,7 @@ def create_application() -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_credentials=False,
         allow_methods=api_methods(app),
-        allow_headers=["Content-Type", "X-Disiplino-Profile-Token"],
+        allow_headers=["Authorization", "Content-Type", "X-Disiplino-Profile-Token"],
     )
     return app
 

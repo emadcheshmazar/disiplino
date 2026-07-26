@@ -15,6 +15,7 @@ class UpdateDailyEntryRequest(BaseModel):
 
 
 class CreateDailyPhotoRequest(BaseModel):
+    id: UUID | None = None
     data_url: DataUrl
 
 

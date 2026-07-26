@@ -26,6 +26,10 @@ class TaskRepository(Protocol):
 
     async def get_task(self, *, profile_id: UUID, task_id: UUID) -> Task | None: ...
 
+    async def get_task_including_deleted(
+        self, *, profile_id: UUID, task_id: UUID
+    ) -> Task | None: ...
+
     async def get_deleted_task(self, *, profile_id: UUID, task_id: UUID) -> Task | None: ...
 
     async def get_day_record(self, *, task_id: UUID, day: date) -> TaskDayRecord | None: ...
@@ -78,17 +82,15 @@ class TaskRepository(Protocol):
 
     async def get_labels(self, *, profile_id: UUID, label_ids: list[UUID]) -> list[Label]: ...
 
-    async def get_label(self, *, profile_id: UUID, label_id: UUID) -> Label | None: ...
+    async def get_label(
+        self, *, profile_id: UUID, label_id: UUID, include_deleted: bool = False
+    ) -> Label | None: ...
 
     async def create_label(self, label: Label) -> Label: ...
-
-    async def delete_label(self, label: Label) -> None: ...
 
     async def create_subtask(self, subtask: Subtask) -> Subtask: ...
 
     async def get_subtask(self, *, task_id: UUID, subtask_id: UUID) -> Subtask | None: ...
-
-    async def delete_subtask(self, subtask: Subtask) -> None: ...
 
     async def flush(self) -> None: ...
 
@@ -122,6 +124,15 @@ class SQLAlchemyTaskRepository:
             Task.id == task_id,
             Task.profile_id == profile_id,
             Task.status != TaskStatus.DELETED,
+        )
+        return cast(Task | None, await self._session.scalar(statement))
+
+    async def get_task_including_deleted(
+        self, *, profile_id: UUID, task_id: UUID
+    ) -> Task | None:
+        statement = self._task_statement().where(
+            Task.id == task_id,
+            Task.profile_id == profile_id,
         )
         return cast(Task | None, await self._session.scalar(statement))
 
@@ -337,17 +348,29 @@ class SQLAlchemyTaskRepository:
         return list(cast(list[tuple[Task, TaskOccurrence]], result.tuples().all()))
 
     async def list_labels(self, *, profile_id: UUID) -> list[Label]:
-        statement = select(Label).where(Label.profile_id == profile_id).order_by(Label.title.asc())
+        statement = (
+            select(Label)
+            .where(Label.profile_id == profile_id, Label.deleted_at.is_(None))
+            .order_by(Label.title.asc())
+        )
         return list((await self._session.scalars(statement)).all())
 
     async def get_labels(self, *, profile_id: UUID, label_ids: list[UUID]) -> list[Label]:
         if not label_ids:
             return []
-        statement = select(Label).where(Label.profile_id == profile_id, Label.id.in_(label_ids))
+        statement = select(Label).where(
+            Label.profile_id == profile_id,
+            Label.id.in_(label_ids),
+            Label.deleted_at.is_(None),
+        )
         return list((await self._session.scalars(statement)).all())
 
-    async def get_label(self, *, profile_id: UUID, label_id: UUID) -> Label | None:
+    async def get_label(
+        self, *, profile_id: UUID, label_id: UUID, include_deleted: bool = False
+    ) -> Label | None:
         statement = select(Label).where(Label.profile_id == profile_id, Label.id == label_id)
+        if not include_deleted:
+            statement = statement.where(Label.deleted_at.is_(None))
         return cast(Label | None, await self._session.scalar(statement))
 
     async def create_label(self, label: Label) -> Label:
@@ -355,10 +378,6 @@ class SQLAlchemyTaskRepository:
         await self._session.flush()
         await self._session.refresh(label)
         return label
-
-    async def delete_label(self, label: Label) -> None:
-        await self._session.delete(label)
-        await self._session.flush()
 
     async def create_subtask(self, subtask: Subtask) -> Subtask:
         self._session.add(subtask)
@@ -369,10 +388,6 @@ class SQLAlchemyTaskRepository:
     async def get_subtask(self, *, task_id: UUID, subtask_id: UUID) -> Subtask | None:
         statement = select(Subtask).where(Subtask.task_id == task_id, Subtask.id == subtask_id)
         return cast(Subtask | None, await self._session.scalar(statement))
-
-    async def delete_subtask(self, subtask: Subtask) -> None:
-        await self._session.delete(subtask)
-        await self._session.flush()
 
     async def flush(self) -> None:
         await self._session.flush()

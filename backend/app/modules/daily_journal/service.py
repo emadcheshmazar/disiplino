@@ -51,12 +51,27 @@ class DailyJournalService:
         return entry, await self._repository.list_photos(entry_id=entry.id)
 
     async def add_photo(
-        self, *, profile_id: UUID, day: date, data_url: str
+        self,
+        *,
+        profile_id: UUID,
+        day: date,
+        data_url: str,
+        client_id: UUID | None = None,
     ) -> tuple[DailyEntry, DailyPhoto]:
+        if client_id is not None:
+            existing = await self._repository.get_photo(
+                profile_id=profile_id, photo_id=client_id
+            )
+            if existing is not None:
+                entry = await self._repository.get_entry_by_id(entry_id=existing.entry_id)
+                if entry is None:
+                    raise DailyPhotoNotFoundError
+                return entry, existing
         storage_key, content_type = self._store_data_url(profile_id=profile_id, data_url=data_url)
         entry = await self._get_or_create_entry(profile_id=profile_id, day=day)
         photo = await self._repository.create_photo(
             DailyPhoto(
+                **({"id": client_id} if client_id is not None else {}),
                 entry_id=entry.id,
                 profile_id=profile_id,
                 storage_key=storage_key,

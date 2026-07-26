@@ -1,6 +1,6 @@
 # مستندات دیسیپلینو
 
-این پوشه مرجع محصول و پروژه‌ی **Disiplino** است. فاز ۰ تا ۴ تکمیل شده‌اند: Profile محلی، Task/Habit/Goal، Daily Journal، Calendar History، Weekly Report، PWA و یادآور Web Push. فاز بعدی تثبیت و APK با Capacitor/FCM است.
+این پوشه مرجع محصول و پروژه‌ی **Disiplino** است. فاز ۰ تا ۵ (هسته) تکمیل شده‌اند: Profile، Task/Habit/Goal، Journal، Calendar، Reports، PWA، یادآور Web Push/FCM، local-first sync، Capacitor Android و auth. برای رسیدن به APK نصب‌شدنی روی گوشی، `docs/RELEASE-APK.md` را دنبال کن.
 
 ## منبع حقیقت و ترتیب خواندن
 
@@ -26,6 +26,7 @@
 | `ARCHITECTURE.md` | پشته فنی، مرز ماژول‌ها، data model و استقرار |
 | `PROJECT-STATE.md` | فازبندی، وضعیت و معیار کیفیت |
 | `AI-HISTORY.md` | لاگ زمان‌دار تغییرها و نتیجه‌ی اعتبارسنجی |
+| `RELEASE-APK.md` | راهنمای بیرون‌کد: سرور، VAPID، FCM، ساخت و نصب APK، نوتیف لایو |
 | `codebase-map/README.md` | فهرست زنده مسیرهای واقعی |
 | `codebase-map/CURRENT-STRUCTURE.md` | مسیرها و مسئولیت فایل‌های موجود |
 | `codebase-map/PLANNED-STRUCTURE.md` | ساختار هدف پیش از ایجاد کد |

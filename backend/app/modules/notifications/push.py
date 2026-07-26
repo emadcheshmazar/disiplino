@@ -5,16 +5,22 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
 
-from app.modules.notifications.domain import ReminderItemType
+import httpx
+from app.modules.notifications.domain import PushProvider, ReminderItemType
 from app.modules.notifications.models import PushSubscription
+from google.auth.transport.requests import Request
+from google.oauth2 import service_account
 from pywebpush import WebPushException, webpush
 
 #: A push service answers with one of these when the device is gone for good.
 GONE_STATUS_CODES = frozenset({404, 410})
 MAX_ERROR_LENGTH = 500
+FCM_SCOPES = ("https://www.googleapis.com/auth/firebase.messaging",)
+FCM_UNREGISTERED_CODES = frozenset({"UNREGISTERED", "NOT_FOUND", "INVALID_ARGUMENT"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,17 +40,21 @@ class ReminderPayload:
     rule_id: UUID
 
     def to_json(self) -> str:
-        return json.dumps(
-            {
-                "kind": self.kind.value,
-                "title": self.title,
-                "offset_minutes": self.offset_minutes,
-                "due_at": self.due_at.isoformat(),
-                "scheduled_id": str(self.scheduled_id),
-                "rule_id": str(self.rule_id),
-            },
-            ensure_ascii=False,
-        )
+        return json.dumps(self.to_dict(), ensure_ascii=False)
+
+    def to_dict(self) -> dict[str, str | int]:
+        return {
+            "kind": self.kind.value,
+            "title": self.title,
+            "offset_minutes": self.offset_minutes,
+            "due_at": self.due_at.isoformat(),
+            "scheduled_id": str(self.scheduled_id),
+            "rule_id": str(self.rule_id),
+        }
+
+    def to_fcm_data(self) -> dict[str, str]:
+        """FCM data payloads must be string values."""
+        return {key: str(value) for key, value in self.to_dict().items()}
 
 
 class PushOutcome(StrEnum):
@@ -63,8 +73,8 @@ class PushResult:
 class PushSender(Protocol):
     """One way of reaching a device.
 
-    Web Push is the only implementation today.  FCM and APNs sit next to it when
-    the native shell arrives, without the dispatcher learning anything new.
+    Web Push and FCM sit behind the same Protocol so the dispatcher never learns
+    which transport a subscription uses.
     """
 
     @property
@@ -117,3 +127,122 @@ class WebPushSender:
         except Exception as error:  # Network and encryption failures must not stop a tick.
             return PushResult(PushOutcome.FAILED, str(error)[:MAX_ERROR_LENGTH])
         return PushResult(PushOutcome.DELIVERED)
+
+
+class FcmSender:
+    """Firebase Cloud Messaging HTTP v1, authenticated with a service account."""
+
+    def __init__(self, *, project_id: str, service_account_json: str) -> None:
+        self._project_id = project_id.strip()
+        self._service_account_json = service_account_json.strip()
+        self._credentials: service_account.Credentials | None = None
+        if self.is_configured:
+            self._credentials = self._load_credentials(self._service_account_json)
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self._project_id and self._service_account_json)
+
+    async def send(
+        self, *, subscription: PushSubscription, payload: ReminderPayload
+    ) -> PushResult:
+        if not self.is_configured or self._credentials is None:
+            return PushResult(PushOutcome.FAILED, "The server has no FCM credentials.")
+        if not subscription.endpoint:
+            return PushResult(PushOutcome.EXPIRED, "The subscription has no FCM device token.")
+        try:
+            access_token = await asyncio.to_thread(self._access_token)
+        except Exception as error:
+            return PushResult(PushOutcome.FAILED, str(error)[:MAX_ERROR_LENGTH])
+        url = f"https://fcm.googleapis.com/v1/projects/{self._project_id}/messages:send"
+        # `notification` shows a system tray entry when the app is backgrounded;
+        # `data` carries the structured reminder facts for the Capacitor WebView.
+        body = {
+            "message": {
+                "token": subscription.endpoint,
+                "notification": {
+                    "title": payload.title,
+                    "body": payload.kind.value,
+                },
+                "data": payload.to_fcm_data(),
+                "android": {"priority": "HIGH"},
+            }
+        }
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.post(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {access_token}",
+                        "Content-Type": "application/json; charset=UTF-8",
+                    },
+                    json=body,
+                )
+        except Exception as error:
+            return PushResult(PushOutcome.FAILED, str(error)[:MAX_ERROR_LENGTH])
+        if response.status_code == 200:
+            return PushResult(PushOutcome.DELIVERED)
+        if response.status_code in GONE_STATUS_CODES or self._is_unregistered(response):
+            return PushResult(
+                PushOutcome.EXPIRED, f"FCM answered {response.status_code}: {response.text[:200]}"
+            )
+        detail = f"FCM answered {response.status_code}: {response.text[:MAX_ERROR_LENGTH]}"
+        return PushResult(PushOutcome.FAILED, detail)
+
+    def _access_token(self) -> str:
+        assert self._credentials is not None
+        self._credentials.refresh(Request())
+        token = self._credentials.token
+        if not token:
+            raise RuntimeError("FCM credentials refreshed without an access token.")
+        return token
+
+    @staticmethod
+    def _load_credentials(raw: str) -> service_account.Credentials:
+        if raw.startswith("{"):
+            info = json.loads(raw)
+            return service_account.Credentials.from_service_account_info(info, scopes=FCM_SCOPES)
+        path = Path(raw)
+        return service_account.Credentials.from_service_account_file(path, scopes=FCM_SCOPES)
+
+    @staticmethod
+    def _is_unregistered(response: httpx.Response) -> bool:
+        try:
+            payload = response.json()
+        except ValueError:
+            return False
+        error = payload.get("error") if isinstance(payload, dict) else None
+        if not isinstance(error, dict):
+            return False
+        status = str(error.get("status", ""))
+        details = error.get("details")
+        if status in FCM_UNREGISTERED_CODES:
+            return True
+        if isinstance(details, list):
+            for detail in details:
+                if isinstance(detail, dict) and detail.get("errorCode") in FCM_UNREGISTERED_CODES:
+                    return True
+        return False
+
+
+class CompositePushSender:
+    """Route each subscription to the sender that speaks its provider."""
+
+    def __init__(self, *, web_push: WebPushSender, fcm: FcmSender) -> None:
+        self._web_push = web_push
+        self._fcm = fcm
+
+    @property
+    def is_configured(self) -> bool:
+        return self._web_push.is_configured or self._fcm.is_configured
+
+    async def send(
+        self, *, subscription: PushSubscription, payload: ReminderPayload
+    ) -> PushResult:
+        if subscription.provider == PushProvider.FCM:
+            return await self._fcm.send(subscription=subscription, payload=payload)
+        if subscription.provider == PushProvider.WEB_PUSH:
+            return await self._web_push.send(subscription=subscription, payload=payload)
+        return PushResult(
+            PushOutcome.FAILED, f"Push provider {subscription.provider.value} is not supported."
+        )

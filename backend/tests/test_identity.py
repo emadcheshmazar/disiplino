@@ -20,15 +20,42 @@ class InMemoryProfileRepository:
     def __init__(self) -> None:
         self._profiles_by_token_hash: dict[str, Profile] = {}
 
-    async def create(self, *, display_name: str, token_hash: str) -> Profile:
+    async def create(
+        self, *, display_name: str, token_hash: str, user_id=None
+    ) -> Profile:
         now = datetime.now(UTC)
         profile = Profile(
             id=uuid4(),
             display_name=display_name,
             token_hash=token_hash,
+            user_id=user_id,
             created_at=now,
             updated_at=now,
         )
+        self._profiles_by_token_hash[token_hash] = profile
+        return profile
+
+    async def get_by_id(self, profile_id):
+        for profile in self._profiles_by_token_hash.values():
+            if profile.id == profile_id:
+                return profile
+        return None
+
+    async def get_by_user_id(self, user_id):
+        for profile in self._profiles_by_token_hash.values():
+            if profile.user_id == user_id:
+                return profile
+        return None
+
+    async def set_user_id(self, profile: Profile, *, user_id) -> Profile:
+        profile.user_id = user_id
+        profile.updated_at = datetime.now(UTC)
+        return profile
+
+    async def rotate_token(self, profile: Profile, *, token_hash: str) -> Profile:
+        del self._profiles_by_token_hash[profile.token_hash]
+        profile.token_hash = token_hash
+        profile.updated_at = datetime.now(UTC)
         self._profiles_by_token_hash[token_hash] = profile
         return profile
 

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class GoalRequest(BaseModel):
+    id: UUID | None = None
     title: str = Field(min_length=1, max_length=160)
     target_date: date
     show_on_today: bool = True

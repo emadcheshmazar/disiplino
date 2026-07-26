@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 class DailyJournalRepository(Protocol):
     async def get_entry(self, *, profile_id: UUID, day: date) -> DailyEntry | None: ...
 
+    async def get_entry_by_id(self, *, entry_id: UUID) -> DailyEntry | None: ...
+
     async def create_entry(self, entry: DailyEntry) -> DailyEntry: ...
 
     async def list_photos(self, *, entry_id: UUID) -> list[DailyPhoto]: ...
@@ -33,6 +35,10 @@ class SQLAlchemyDailyJournalRepository:
         statement = select(DailyEntry).where(
             DailyEntry.profile_id == profile_id, DailyEntry.day == day
         )
+        return cast(DailyEntry | None, await self._session.scalar(statement))
+
+    async def get_entry_by_id(self, *, entry_id: UUID) -> DailyEntry | None:
+        statement = select(DailyEntry).where(DailyEntry.id == entry_id)
         return cast(DailyEntry | None, await self._session.scalar(statement))
 
     async def create_entry(self, entry: DailyEntry) -> DailyEntry:

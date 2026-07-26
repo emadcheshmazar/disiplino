@@ -20,12 +20,17 @@ services:
     restart: unless-stopped
     environment:
       ENVIRONMENT: ${BACKEND_ENVIRONMENT:-development}
-      CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-http://localhost:3000}
+      CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-http://localhost:3000,http://localhost,capacitor://localhost}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-disiplino}:${POSTGRES_PASSWORD:-disiplino_dev_password}@db:5432/${POSTGRES_DB:-disiplino}
       MEDIA_ROOT: ${MEDIA_ROOT:-/app/media}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:reminders@disiplino.app}
+      FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+      FCM_SERVICE_ACCOUNT_JSON: ${FCM_SERVICE_ACCOUNT_JSON:-}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-to-a-long-random-secret}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-30}
     depends_on:
       db:
         condition: service_healthy

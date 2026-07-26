@@ -1,4 +1,4 @@
-"""Domain primitives for the anonymous, device-local Profile."""
+"""Domain primitives for Profile identity and optional user accounts."""
 
 from dataclasses import dataclass
 from hashlib import sha256
@@ -10,6 +10,22 @@ TOKEN_BYTES = 32
 
 class ProfileNotFoundError(Exception):
     """Raised when the supplied device token has no active Profile."""
+
+
+class AuthError(Exception):
+    """Base error for register/login failures."""
+
+
+class EmailAlreadyRegisteredError(AuthError):
+    """Raised when register is called with an email that already exists."""
+
+
+class InvalidCredentialsError(AuthError):
+    """Raised when email/password do not match a user."""
+
+
+class ProfileAlreadyLinkedError(AuthError):
+    """Raised when an anonymous profile already belongs to another user."""
 
 
 @dataclass(frozen=True, slots=True)

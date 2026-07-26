@@ -315,7 +315,10 @@ function TaskDetailsSheet({ task, backlogItem, today, labels, isBusy, onClose, o
   </section></div>;
 }
 
-export function TaskWorkspace({ profile }: Readonly<{ profile: Profile }>) {
+export function TaskWorkspace({
+  profile,
+  onLoggedOut,
+}: Readonly<{ profile: Profile; onLoggedOut?: () => void }>) {
   const { locale, t } = useAppPreferences();
   const [currentProfile, setCurrentProfile] = useState(profile);
   const [activeView, setActiveView] = useState<WorkspaceView>("today");
@@ -480,7 +483,7 @@ export function TaskWorkspace({ profile }: Readonly<{ profile: Profile }>) {
     {isCalendar ? <CalendarHistory onError={notifyTaskLoadError} />
       : isHabits ? <HabitsPage day={today} onError={notifyHabitError} />
       : isGoals ? <GoalsSection tasks={todayTasks} habits={habits} onError={notifyGoalError} onNotice={notify} />
-      : isProfile ? <ProfilePage profile={currentProfile} onProfileChange={setCurrentProfile} onNotice={notify} onError={notifyError} backlogRevision={backlogRevision} onConvertBacklogItem={(item) => { setSelectedTask(undefined); setIsNewDetailsOpen(false); setBacklogItem(item); }} />
+      : isProfile ? <ProfilePage profile={currentProfile} onProfileChange={setCurrentProfile} onNotice={notify} onError={notifyError} backlogRevision={backlogRevision} onConvertBacklogItem={(item) => { setSelectedTask(undefined); setIsNewDetailsOpen(false); setBacklogItem(item); }} onLoggedOut={onLoggedOut} />
       : <TodayPage day={today} isLoading={isLoading} tasks={todayTasks} onError={notifyHabitError} onJournalError={notifyJournalError} onNotice={notify}>
         <TaskGroups tasks={todayTasks} isBusy={isMutating} onComplete={handleComplete} onUncheck={handleUncheck} onDetails={setSelectedTask} onArchive={handleArchive} onDelete={handleDelete} />
       </TodayPage>}

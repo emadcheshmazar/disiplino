@@ -23,6 +23,7 @@ HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
 
 class CreateTaskRequest(BaseModel):
+    id: UUID | None = None
     title: TaskTitle
     placement: Literal["today", "inbox"] = "today"
     day: date | None = None
@@ -85,6 +86,7 @@ class LabelResponse(BaseModel):
 
 
 class CreateLabelRequest(BaseModel):
+    id: UUID | None = None
     title: LabelTitle
     color: HexColor
 
@@ -110,6 +112,7 @@ class SubtaskResponse(BaseModel):
 
 
 class CreateSubtaskRequest(BaseModel):
+    id: UUID | None = None
     title: TaskTitle
 
 
@@ -181,8 +184,10 @@ class TaskResponse(BaseModel):
         occurrence: TaskOccurrence | None = None,
         reminders: list[ReminderRuleResponse] | None = None,
     ) -> "TaskResponse":
-        completed_count = sum(subtask.completed_at is not None for subtask in task.subtasks)
-        total_count = len(task.subtasks)
+        active_subtasks = [subtask for subtask in task.subtasks if subtask.deleted_at is None]
+        active_labels = [label for label in task.labels if label.deleted_at is None]
+        completed_count = sum(subtask.completed_at is not None for subtask in active_subtasks)
+        total_count = len(active_subtasks)
         return cls(
             id=task.id,
             title=task.title,
@@ -202,8 +207,8 @@ class TaskResponse(BaseModel):
             archived_at=task.archived_at,
             created_at=task.created_at,
             updated_at=task.updated_at,
-            labels=[LabelResponse.model_validate(label) for label in task.labels],
-            subtasks=[SubtaskResponse.model_validate(subtask) for subtask in task.subtasks],
+            labels=[LabelResponse.model_validate(label) for label in active_labels],
+            subtasks=[SubtaskResponse.model_validate(subtask) for subtask in active_subtasks],
             subtask_completed_count=completed_count,
             subtask_total_count=total_count,
             subtask_progress_percent=round((completed_count / total_count) * 100)

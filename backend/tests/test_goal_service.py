@@ -165,14 +165,17 @@ async def test_editing_a_goal_keeps_the_links_it_already_had(session: AsyncSessi
     )
 
     assert renamed.title == "هدف ویرایش‌شده"
-    assert {action.item_id for action in renamed.actions} == {kept.id, added.id}
+    assert {
+        action.item_id for action in renamed.actions if action.deleted_at is None
+    } == {kept.id, added.id}
 
     unlinked = await service.update(
         profile_id=profile.id,
         goal_id=goal.id,
         payload=GoalRequest(title="هدف ویرایش‌شده", target_date=date(2026, 10, 1)),
     )
-    assert unlinked.actions == []
+    assert [action for action in unlinked.actions if action.deleted_at is None] == []
+    assert all(action.deleted_at is not None for action in unlinked.actions)
 
 
 @pytest.mark.asyncio

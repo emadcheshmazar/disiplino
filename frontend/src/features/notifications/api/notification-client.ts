@@ -47,12 +47,15 @@ function jsonBody(payload: unknown): RequestInit {
   };
 }
 
-export function getNotificationSettings(token: string): Promise<NotificationSettings> {
-  return request("/notifications/settings", { token, cache: "no-store" });
+export async function getNotificationSettings(_token: string): Promise<NotificationSettings> {
+  const {
+    getNotificationSettingsLocal,
+  } = await import("@/features/storage/repositories/notification-settings-repository");
+  return getNotificationSettingsLocal();
 }
 
-export function updateNotificationSettings(
-  token: string,
+export async function updateNotificationSettings(
+  _token: string,
   input: Partial<{
     timezone: string;
     day_end_time: string;
@@ -63,11 +66,10 @@ export function updateNotificationSettings(
     locale: "fa" | "en";
   }>,
 ): Promise<NotificationSettings> {
-  return request("/notifications/settings", {
-    token,
-    method: "PATCH",
-    ...jsonBody(input),
-  });
+  const {
+    updateNotificationSettingsLocal,
+  } = await import("@/features/storage/repositories/notification-settings-repository");
+  return updateNotificationSettingsLocal(input);
 }
 
 export function getVapidPublicKey(token: string): Promise<{ public_key: string | null }> {
@@ -83,8 +85,8 @@ export function createPushSubscription(
   input: {
     provider?: "web_push" | "fcm" | "apns";
     endpoint: string;
-    p256dh_key: string;
-    auth_key: string;
+    p256dh_key?: string | null;
+    auth_key?: string | null;
     user_agent?: string | null;
   },
 ): Promise<PushSubscriptionRecord> {

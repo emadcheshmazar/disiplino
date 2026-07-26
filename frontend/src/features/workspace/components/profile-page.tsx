@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 import { updateCurrentProfile } from "@/features/identity/api/profile-client";
+import { AuthPanel } from "@/features/identity/components/auth-panel";
 import { loadProfileToken } from "@/features/identity/lib/profile-storage";
 import type { Profile, Task } from "@/features/identity/types";
 import {
@@ -18,6 +19,7 @@ import {
   type ThemePreference,
   useAppPreferences,
 } from "@/features/preferences/preferences-provider";
+import { useSyncStatus } from "@/features/storage/lib/use-sync-status";
 
 interface ProfilePageProps {
   profile: Profile;
@@ -27,6 +29,7 @@ interface ProfilePageProps {
   onConvertBacklogItem: (task: Task) => void;
   /** Bumped by the workspace after a backlog item became a task. */
   backlogRevision: number;
+  onLoggedOut?: () => void;
 }
 
 type ProfilePanel = "settings" | "notifications" | "archive" | "backlog";
@@ -175,6 +178,35 @@ function BacklogPanel({ revision, onConvert, onNotice, onError }: Readonly<Backl
   );
 }
 
+function SyncStatusRow() {
+  const { locale } = useAppPreferences();
+  const { pendingCount, lastSyncedAt, isSyncing, lastError, runSync } = useSyncStatus();
+  const lastSyncLabel = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleString(locale === "fa" ? "fa-IR" : "en-GB")
+    : locale === "fa"
+      ? "هنوز همگام نشده"
+      : "Not synced yet";
+
+  return (
+    <section className="sync-status" aria-live="polite">
+      <h3>{locale === "fa" ? "همگام‌سازی" : "Sync"}</h3>
+      <p className="identity-form__hint">
+        {isSyncing
+          ? locale === "fa"
+            ? "در حال همگام‌سازی…"
+            : "Syncing…"
+          : locale === "fa"
+            ? `${pendingCount} مورد در صف · آخرین همگام‌سازی: ${lastSyncLabel}`
+            : `${pendingCount} pending · Last sync: ${lastSyncLabel}`}
+      </p>
+      {lastError ? <p className="identity-form__error">{lastError}</p> : null}
+      <button className="secondary-button" type="button" disabled={isSyncing} onClick={() => void runSync()}>
+        {locale === "fa" ? "همگام‌سازی اکنون" : "Sync now"}
+      </button>
+    </section>
+  );
+}
+
 export function ProfilePage({
   profile,
   onProfileChange,
@@ -182,6 +214,7 @@ export function ProfilePage({
   onError,
   onConvertBacklogItem,
   backlogRevision,
+  onLoggedOut,
 }: Readonly<ProfilePageProps>) {
   const { locale, setLocale, setTheme, t, theme } = useAppPreferences();
   const [displayName, setDisplayName] = useState(profile.display_name);
@@ -253,6 +286,14 @@ export function ProfilePage({
                   ))}
                 </div>
               </section>
+              <SyncStatusRow />
+              <AuthPanel
+                profile={profile}
+                onProfileChange={onProfileChange}
+                onNotice={onNotice}
+                onError={onError}
+                onLoggedOut={onLoggedOut}
+              />
             </div>
           ) : null}
         </section>

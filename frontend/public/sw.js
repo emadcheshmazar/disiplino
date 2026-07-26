@@ -1,10 +1,21 @@
-/* Disiplino service worker — push delivery, in-app bridge, offline action queue.
+/* Disiplino service worker — offline shell, push delivery, in-app bridge, action queue.
    Translation catalog lives here so the backend never sends a finished sentence. */
 
 const DB_NAME = "disiplino-sw";
 const DB_VERSION = 1;
 const STORE = "kv";
 const QUEUE_STORE = "action-queue";
+
+/** Bump when the shell asset set changes so activate can drop stale caches. */
+const SHELL_CACHE = "disiplino-shell-v1";
+const PRECACHE_URLS = [
+  "/",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/favicon.ico",
+];
 
 const COPY = {
   fa: {
@@ -131,12 +142,92 @@ async function visibleClients() {
   return clients.filter((client) => client.visibilityState === "visible");
 }
 
+function isApiRequest(url) {
+  return url.pathname.includes("/api/");
+}
+
+function isStaticAsset(url) {
+  return (
+    url.pathname.startsWith("/_next/") ||
+    /\.(?:js|css|png|svg|ico|webp|webmanifest|woff2?)$/i.test(url.pathname)
+  );
+}
+
+async function precacheShell() {
+  const cache = await caches.open(SHELL_CACHE);
+  await Promise.all(
+    PRECACHE_URLS.map(async (url) => {
+      try {
+        await cache.add(url);
+      } catch {
+        // A missing optional asset must not block install.
+      }
+    }),
+  );
+}
+
+async function trimOldCaches() {
+  const keys = await caches.keys();
+  await Promise.all(keys.filter((key) => key !== SHELL_CACHE).map((key) => caches.delete(key)));
+}
+
+async function networkFirstNavigation(request) {
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      const cache = await caches.open(SHELL_CACHE);
+      await cache.put("/index.html", response.clone());
+      await cache.put("/", response.clone());
+    }
+    return response;
+  } catch {
+    return (
+      (await caches.match("/index.html")) ||
+      (await caches.match("/")) ||
+      Response.error()
+    );
+  }
+}
+
+async function cacheFirstAsset(request) {
+  const cached = await caches.match(request);
+  if (cached) {
+    return cached;
+  }
+  const response = await fetch(request);
+  if (response.ok) {
+    const cache = await caches.open(SHELL_CACHE);
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(precacheShell().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(trimOldCaches().then(() => self.clients.claim()));
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") {
+    return;
+  }
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || isApiRequest(url)) {
+    return;
+  }
+
+  if (request.mode === "navigate") {
+    event.respondWith(networkFirstNavigation(request));
+    return;
+  }
+
+  if (isStaticAsset(url) || PRECACHE_URLS.includes(url.pathname)) {
+    event.respondWith(cacheFirstAsset(request));
+  }
 });
 
 self.addEventListener("push", (event) => {

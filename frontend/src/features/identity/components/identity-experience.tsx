@@ -3,18 +3,25 @@
 import { FormEvent, useEffect, useId, useState } from "react";
 
 import {
+  NETWORK_FAILURE,
   ProfileApiError,
   bootstrapProfile,
   getCurrentProfile,
 } from "@/features/identity/api/profile-client";
 import {
   clearProfileToken,
+  ensureProfileTokenLoaded,
   loadProfileToken,
   saveProfileToken,
 } from "@/features/identity/lib/profile-storage";
 import type { Profile } from "@/features/identity/types";
 import { clearSwProfileToken } from "@/features/notifications/lib/sw-bridge";
 import { useAppPreferences } from "@/features/preferences/preferences-provider";
+import { getLocalProfile } from "@/features/storage/repositories/profile-repository";
+import {
+  bootstrapLocalData,
+  wireOnlineSync,
+} from "@/features/storage/sync-engine";
 import { TaskWorkspace } from "@/features/workspace/components/task-workspace";
 
 type ScreenState =
@@ -41,6 +48,7 @@ export function IdentityExperience() {
   const nameErrorId = useId();
 
   async function restoreProfile() {
+    await ensureProfileTokenLoaded();
     const token = loadProfileToken();
 
     if (!token) {
@@ -52,6 +60,8 @@ export function IdentityExperience() {
 
     try {
       const profile = await getCurrentProfile(token);
+      await bootstrapLocalData(token, profile);
+      wireOnlineSync(loadProfileToken);
       setScreen({ kind: "ready", profile });
     } catch (error) {
       if (error instanceof ProfileApiError && error.status === 401) {
@@ -59,6 +69,15 @@ export function IdentityExperience() {
         void clearSwProfileToken();
         setScreen({ kind: "onboarding", message: null });
         return;
+      }
+
+      if (error instanceof ProfileApiError && error.status === NETWORK_FAILURE) {
+        const local = await getLocalProfile();
+        if (local) {
+          wireOnlineSync(loadProfileToken);
+          setScreen({ kind: "ready", profile: local });
+          return;
+        }
       }
 
       setScreen({ kind: "connection-error" });
@@ -94,6 +113,8 @@ export function IdentityExperience() {
         return;
       }
 
+      await bootstrapLocalData(result.token, result.profile);
+      wireOnlineSync(loadProfileToken);
       setScreen({ kind: "ready", profile: result.profile });
     } catch (error) {
       setScreen({
@@ -133,7 +154,12 @@ export function IdentityExperience() {
   }
 
   if (screen.kind === "ready") {
-    return <TaskWorkspace profile={screen.profile} />;
+    return (
+      <TaskWorkspace
+        profile={screen.profile}
+        onLoggedOut={() => setScreen({ kind: "onboarding", message: null })}
+      />
+    );
   }
 
   return (

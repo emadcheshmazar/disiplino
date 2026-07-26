@@ -33,8 +33,17 @@ class GoalService:
         return list((await self._session.scalars(statement.order_by(Goal.target_date.asc()))).all())
 
     async def create(self, *, profile_id: UUID, payload: GoalRequest) -> Goal:
+        if payload.id is not None:
+            existing = await self._session.scalar(
+                select(Goal).options(selectinload(Goal.actions)).where(
+                    Goal.id == payload.id, Goal.profile_id == profile_id
+                )
+            )
+            if existing is not None:
+                return existing
         await self._validate_actions(profile_id=profile_id, actions=payload.actions)
         goal = Goal(
+            **({"id": payload.id} if payload.id is not None else {}),
             profile_id=profile_id,
             title=payload.title,
             target_date=payload.target_date,
@@ -109,21 +118,24 @@ class GoalService:
         return await self._flush_and_read(profile_id, goal_id)
 
     def _reconcile_actions(self, goal: Goal, actions: Sequence[GoalActionRequest]) -> None:
-        """Keep the links that stay, so a goal can be edited without touching them.
+        """Keep the links that stay; soft-delete removed ones for sync tombstones.
 
         Replacing the whole list would insert an identical row before the old one
-        is deleted, which the unique constraint on (goal, item type, item) rejects.
+        is removed, which the unique constraint on (goal, item type, item) rejects.
         """
         wanted = {(action.item_type, action.item_id) for action in actions}
-        kept = {(existing.item_type, existing.item_id) for existing in goal.actions} & wanted
-        goal.actions = [
-            existing
-            for existing in goal.actions
-            if (existing.item_type, existing.item_id) in kept
-        ] + [
-            GoalAction(item_type=item_type, item_id=item_id)
-            for item_type, item_id in wanted - kept
-        ]
+        now = datetime.now(UTC)
+        present: set[tuple[GoalLinkType, UUID]] = set()
+        for existing in goal.actions:
+            key = (existing.item_type, existing.item_id)
+            if key in wanted:
+                if existing.deleted_at is not None:
+                    existing.deleted_at = None
+                present.add(key)
+            elif existing.deleted_at is None:
+                existing.deleted_at = now
+        for item_type, item_id in wanted - present:
+            goal.actions.append(GoalAction(item_type=item_type, item_id=item_id))
 
     async def _flush_and_read(self, profile_id: UUID, goal_id: UUID) -> Goal:
         """Write, then read the goal back so no column stays expired.

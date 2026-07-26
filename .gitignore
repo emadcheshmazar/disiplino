@@ -25,3 +25,13 @@ docker-backend-build*.log
 *.swp
 Thumbs.db
 Desktop.ini
+
+# Android / Capacitor signing secrets (never commit)
+*.jks
+*.keystore
+frontend/android/key.properties
+frontend/android/app/google-services.json
+frontend/android/.gradle/
+frontend/android/app/build/
+frontend/android/build/
+frontend/android/local.properties
