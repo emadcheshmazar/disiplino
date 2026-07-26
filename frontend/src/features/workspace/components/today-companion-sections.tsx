@@ -5,6 +5,12 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { loadProfileToken } from "@/features/identity/lib/profile-storage";
 import type { HabitSchedule, HabitToday } from "@/features/identity/types";
 import { createHabit, getTodayHabits, recordHabit } from "@/features/habits/api/habit-client";
+import {
+  ReminderField,
+  reminderValueFromRules,
+  toReminderPayload,
+  type ReminderFieldValue,
+} from "@/features/notifications/components/reminder-field";
 import { useAppPreferences } from "@/features/preferences/preferences-provider";
 import { HabitManager } from "@/features/workspace/components/habit-manager";
 import { WeekdayPicker } from "@/features/workspace/components/weekday-picker";
@@ -130,6 +136,7 @@ export function HabitSection({ day, onError }: Readonly<{ day: string; onError: 
   const [selectedDays, setSelectedDays] = useState<number[]>([]);
   const [minimum, setMinimum] = useState("");
   const [unit, setUnit] = useState("");
+  const [reminders, setReminders] = useState<ReminderFieldValue>(() => reminderValueFromRules(undefined, "habit"));
   const [isManaging, setIsManaging] = useState(false);
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -137,15 +144,43 @@ export function HabitSection({ day, onError }: Readonly<{ day: string; onError: 
     const token = loadProfileToken();
     if (!token || !title.trim()) return;
     try {
-      await createHabit(token, { title: title.trim(), schedule, weekdays: schedule === "weekly" ? selectedDays : [], minimum_value: minimum || undefined, unit: unit || undefined });
-      setTitle(""); setMinimum(""); setUnit(""); setSelectedDays([]); setIsCreating(false); await load();
+      await createHabit(token, {
+        title: title.trim(),
+        schedule,
+        weekdays: schedule === "weekly" ? selectedDays : [],
+        minimum_value: minimum || undefined,
+        unit: unit || undefined,
+        reminders: toReminderPayload(reminders),
+      });
+      setTitle("");
+      setMinimum("");
+      setUnit("");
+      setSelectedDays([]);
+      setReminders(reminderValueFromRules(undefined, "habit"));
+      setIsCreating(false);
+      await load();
     } catch { onError(); }
   }
 
   return <section className="habits-page" aria-labelledby="habits-title">
     <h2 className="visually-hidden" id="habits-title">{t("habits")}</h2>
     <div className="page-actions"><button className="secondary-button primary-button--compact" type="button" onClick={() => setIsManaging((current) => !current)}>{t("manageHabits")}</button><button className="primary-button primary-button--compact" type="button" onClick={() => setIsCreating((current) => !current)}>{t("addHabit")}</button></div>
-    {isCreating ? <form className="habit-form" onSubmit={(event) => void create(event)}><input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("habitPlaceholder")} maxLength={120} autoFocus /><div className="segmented-control"><button type="button" className={schedule === "daily" ? "is-selected" : undefined} onClick={() => setSchedule("daily")}>{t("daily")}</button><button type="button" className={schedule === "weekly" ? "is-selected" : undefined} onClick={() => setSchedule("weekly")}>{t("selectedDays")}</button></div>{schedule === "weekly" ? <WeekdayPicker label={t("selectedDays")} value={selectedDays} onChange={setSelectedDays} /> : null}<div className="measurement-inputs"><input type="number" min="0" step="0.1" value={minimum} onChange={(event) => setMinimum(event.target.value)} placeholder={t("minimum")} /><input value={unit} onChange={(event) => setUnit(event.target.value)} placeholder={t("unit")} maxLength={24} /></div><button className="secondary-button" type="submit" disabled={!title.trim() || (schedule === "weekly" && selectedDays.length === 0)}>{t("saveHabit")}</button></form> : null}
+    {isCreating ? (
+      <form className="habit-form" onSubmit={(event) => void create(event)}>
+        <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("habitPlaceholder")} maxLength={120} autoFocus />
+        <div className="segmented-control">
+          <button type="button" className={schedule === "daily" ? "is-selected" : undefined} onClick={() => setSchedule("daily")}>{t("daily")}</button>
+          <button type="button" className={schedule === "weekly" ? "is-selected" : undefined} onClick={() => setSchedule("weekly")}>{t("selectedDays")}</button>
+        </div>
+        {schedule === "weekly" ? <WeekdayPicker label={t("selectedDays")} value={selectedDays} onChange={setSelectedDays} /> : null}
+        <div className="measurement-inputs">
+          <input type="number" min="0" step="0.1" value={minimum} onChange={(event) => setMinimum(event.target.value)} placeholder={t("minimum")} />
+          <input value={unit} onChange={(event) => setUnit(event.target.value)} placeholder={t("unit")} maxLength={24} />
+        </div>
+        <ReminderField kind="habit" value={reminders} onChange={setReminders} />
+        <button className="secondary-button" type="submit" disabled={!title.trim() || (schedule === "weekly" && selectedDays.length === 0)}>{t("saveHabit")}</button>
+      </form>
+    ) : null}
     {habits.length ? <HabitChecklist habits={habits} values={values} onValueChange={(habitId, value) => setValues((current) => ({ ...current, [habitId]: value }))} onToggle={(habit) => void toggle(habit)} onSaveValue={(habit) => void saveValue(habit)} /> : <p className="workspace-empty">{t("noHabitsToday")}</p>}
     {isManaging ? <HabitManager day={day} onChanged={() => void load()} onClose={() => setIsManaging(false)} onError={onError} /> : null}
   </section>;

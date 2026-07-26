@@ -1,6 +1,6 @@
 # مستندات دیسیپلینو
 
-این پوشه مرجع محصول و پروژه‌ی **Disiplino** است. فاز ۰ شامل frontend، backend، dependencyهای محلی، Alembic، Docker Compose و Profile محلیِ بدون ثبت‌نام تکمیل شده است. فاز ۱ با Task، Today، Inbox، Details، Label، Subtask و Undo، فاز ۲ با Habit، Daily Journal و Calendar History و فاز ۳ با Goal (موعد، عکس و اقدام‌های متصل) و Task تکرارشونده تکمیل شده‌اند. از فاز ۴ مرور هفتگی آماده است و PWA/اعلان باقی مانده.
+این پوشه مرجع محصول و پروژه‌ی **Disiplino** است. فاز ۰ تا ۴ تکمیل شده‌اند: Profile محلی، Task/Habit/Goal، Daily Journal، Calendar History، Weekly Report، PWA و یادآور Web Push. فاز بعدی تثبیت و APK با Capacitor/FCM است.
 
 ## منبع حقیقت و ترتیب خواندن
 

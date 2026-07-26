@@ -13,6 +13,7 @@ import {
   saveProfileToken,
 } from "@/features/identity/lib/profile-storage";
 import type { Profile } from "@/features/identity/types";
+import { clearSwProfileToken } from "@/features/notifications/lib/sw-bridge";
 import { useAppPreferences } from "@/features/preferences/preferences-provider";
 import { TaskWorkspace } from "@/features/workspace/components/task-workspace";
 
@@ -55,6 +56,7 @@ export function IdentityExperience() {
     } catch (error) {
       if (error instanceof ProfileApiError && error.status === 401) {
         clearProfileToken();
+        void clearSwProfileToken();
         setScreen({ kind: "onboarding", message: null });
         return;
       }

@@ -16,6 +16,14 @@ class Settings(BaseSettings):
     )
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
     media_root: str = "./media"
+    # Web Push only works with a VAPID key pair, base64url-encoded raw P-256 keys
+    # as `npx web-push generate-vapid-keys` prints them.  Both stay empty by
+    # default so the app still boots; reminders are then visible in the app only.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:reminders@disiplino.app"
+    enable_reminder_scheduler: bool = True
+    reminder_tick_seconds: int = 60
 
     @property
     def is_development(self) -> bool:

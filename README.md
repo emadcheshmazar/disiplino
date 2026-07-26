@@ -4,7 +4,7 @@ Disiplino is a Persian-first, mobile-first app for managing today. The product a
 
 ## Implemented status
 
-The workspace contains the Next.js frontend, FastAPI backend, PostgreSQL Docker service and persistence configuration. The no-signup Profile onboarding, one-off Task vertical slice, Habit/Daily Journal, and read-only Calendar History are implemented; Goals, Reports, reminders, PWA and APK follow in later phases.
+The workspace contains the Next.js frontend, FastAPI backend, PostgreSQL Docker service and persistence configuration. Profile onboarding, Tasks, Habits, Daily Journal, Calendar History, Goals, Weekly Reports, PWA and Web Push reminders are implemented. Capacitor/FCM APK packaging is the next phase.
 
 ## Run with Docker
 

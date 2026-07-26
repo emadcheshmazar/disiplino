@@ -23,6 +23,12 @@ import { loadProfileToken } from "@/features/identity/lib/profile-storage";
 import type { Goal, Habit, Task } from "@/features/identity/types";
 import { ImageCropper } from "@/features/media/components/image-cropper";
 import { UnsupportedImageError } from "@/features/media/image-file";
+import {
+  ReminderField,
+  reminderValueFromRules,
+  toReminderPayload,
+  type ReminderFieldValue,
+} from "@/features/notifications/components/reminder-field";
 import { useAppPreferences } from "@/features/preferences/preferences-provider";
 
 interface GoalsSectionProps {
@@ -42,9 +48,16 @@ interface GoalDraft {
   link: string;
   /** Already cropped and ready to send, so saving does no image work. */
   cover: string | null;
+  reminders: ReminderFieldValue;
 }
 
-const EMPTY_DRAFT: GoalDraft = { title: "", targetDate: "", link: "", cover: null };
+const EMPTY_DRAFT: GoalDraft = {
+  title: "",
+  targetDate: "",
+  link: "",
+  cover: null,
+  reminders: reminderValueFromRules(undefined, "goal"),
+};
 
 function draftOf(goal: Goal): GoalDraft {
   const [action] = goal.actions;
@@ -54,6 +67,7 @@ function draftOf(goal: Goal): GoalDraft {
     targetDate: goal.target_date,
     link: action ? `${action.item_type}:${action.item_id}` : "",
     cover: null,
+    reminders: reminderValueFromRules(goal.reminders, "goal"),
   };
 }
 
@@ -204,6 +218,7 @@ export function GoalsSection({ tasks, habits, todayOnly = false, onError, onNoti
       title: draft.title.trim(),
       target_date: draft.targetDate,
       actions: type === "task" || type === "habit" ? [{ item_type: type, item_id: id }] : [],
+      reminders: toReminderPayload(draft.reminders),
     };
     setIsSaving(true);
     try {
@@ -310,6 +325,12 @@ export function GoalsSection({ tasks, habits, todayOnly = false, onError, onNoti
               {linkOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </label>
+          <ReminderField
+            kind="goal"
+            value={draft.reminders}
+            onChange={(reminders) => editDraft({ reminders })}
+            disabled={isSaving}
+          />
           <button className="primary-button" type="submit" disabled={isSaving || !draft.title.trim() || !draft.targetDate}>
             {isSaving ? t("saving") : t("saveGoal")}
           </button>

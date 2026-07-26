@@ -19,11 +19,12 @@ C:\emad\disiplino\
 │   │   │   ├── daily-journal/          # note و photo امروز
 │   │   │   ├── goals/                  # Goal سبک با موعد، عکس و اقدام‌های متصل
 │   │   │   ├── reports/                # مرور هفتگی
+│   │   │   ├── notifications/          # push client، SW bridge، reminder-field و کارت درون‌اپ
 │   │   │   └── settings/               # labels، settings و about
 │   │   ├── components/                 # primitiveهای UI مشترک و کوچک
 │   │   ├── lib/                        # API client، utility و config
 │   │   └── types/                      # typeهای API تولیدشده/مشترک
-│   ├── public/                         # manifest، icon و assetهای PWA
+│   ├── public/                         # manifest، sw.js، icon و assetهای PWA
 │   ├── tests/                          # frontend/component/E2E tests
 │   ├── Dockerfile
 │   └── package.json
@@ -62,5 +63,7 @@ C:\emad\disiplino\
 | Calendar | `features/calendar` / `modules/calendar` | فقط History، بدون mutation |
 | Daily Journal | `features/daily-journal` / `modules/daily_journal` | Note و Photos یک feature و یک Daily Entry هستند |
 | Goal | `features/goals` / `modules/goals` | یک Goal، حداکثر یک recurring task متصل |
+| Notifications | `features/notifications` / `modules/notifications` | یادآور داخل فرم آیتم؛ Web Push امروز، FCM/APNs در فاز Capacitor |
+| PWA | `frontend/public` | manifest + SW دست‌نویس؛ بدون workbox چون `output: "export"` است |
 
-پس از ساخت هر مسیر واقعی، این فایل باید با نام فایل‌های مهم، نقطه ورود و تفاوت با طرح بالا به‌روزرسانی شود.
+تفاوت با واقعیت فعلی: ناوبری واقعی Today/Habits/Goals/Calendar/Profile است نه routeهای جداگانهٔ Next؛ Inbox به‌عنوان Backlog در Profile دیده می‌شود. پس از ساخت هر مسیر واقعی، `CURRENT-STRUCTURE.md` مرجع قطعی است.

@@ -5,6 +5,63 @@ export interface Profile {
   updated_at: string;
 }
 
+export interface ReminderRule {
+  id: string;
+  offset_minutes: number;
+  is_enabled: boolean;
+}
+
+export interface ReminderSettingsPayload {
+  enabled?: boolean;
+  offsets_minutes?: number[];
+}
+
+export interface NotificationSettings {
+  timezone: string;
+  day_end_time: string;
+  push_enabled: boolean;
+  default_task_offsets: number[];
+  default_habit_offsets: number[];
+  default_goal_offsets: number[];
+  locale: string;
+}
+
+export interface PushSubscriptionRecord {
+  id: string;
+  provider: "web_push" | "fcm" | "apns";
+  endpoint: string;
+  user_agent: string | null;
+  created_at: string;
+  last_success_at: string | null;
+}
+
+export interface DueReminder {
+  scheduled_id: string;
+  rule_id: string;
+  item_type: "task" | "habit" | "goal";
+  item_id: string;
+  title: string;
+  offset_minutes: number;
+  target_day: string;
+  fire_at: string;
+  due_at: string;
+}
+
+export interface ScheduledReminder {
+  id: string;
+  rule_id: string;
+  target_day: string;
+  fire_at: string;
+  status: "pending" | "sending" | "sent" | "skipped" | "failed";
+  acknowledged_at: string | null;
+}
+
+export interface TestNotificationResult {
+  devices: number;
+  delivered: number;
+  detail: string | null;
+}
+
 export interface BootstrapProfileResponse {
   profile: Profile;
   token: string;
@@ -51,6 +108,7 @@ export interface Task {
   occurrence_closed_at: string | null;
   has_image: boolean;
   archived_at: string | null;
+  reminders?: ReminderRule[];
 }
 
 export interface Label {
@@ -77,6 +135,7 @@ export interface Habit {
   unit: string | null;
   is_active: boolean;
   created_at: string;
+  reminders?: ReminderRule[];
 }
 
 export interface HabitToday extends Habit {
@@ -119,6 +178,7 @@ export interface Goal {
   actions: Array<{ id: string; item_type: "task" | "habit"; item_id: string }>;
   completed_at: string | null;
   updated_at: string;
+  reminders?: ReminderRule[];
 }
 
 export interface WeeklyReport {

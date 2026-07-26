@@ -2,6 +2,7 @@ from datetime import date, datetime
 from uuid import UUID
 
 from app.modules.goals.models import GoalLinkType, GoalStatus
+from app.modules.notifications.schemas import ReminderRuleResponse, ReminderSettingsPayload
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -10,6 +11,9 @@ class GoalRequest(BaseModel):
     target_date: date
     show_on_today: bool = True
     actions: list["GoalActionRequest"] = Field(default_factory=list)
+    #: Left out means "use the profile's goal defaults" when creating, and "leave
+    #: the reminders alone" when editing.
+    reminders: ReminderSettingsPayload | None = None
 
 
 class GoalImageRequest(BaseModel):
@@ -39,3 +43,4 @@ class GoalResponse(BaseModel):
     actions: list[GoalActionResponse]
     completed_at: datetime | None
     updated_at: datetime
+    reminders: list[ReminderRuleResponse] = Field(default_factory=list)

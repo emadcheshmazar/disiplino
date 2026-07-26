@@ -4,6 +4,7 @@ from datetime import date, datetime, time
 from typing import Annotated, Literal
 from uuid import UUID
 
+from app.modules.notifications.schemas import ReminderRuleResponse, ReminderSettingsPayload
 from app.modules.tasks.domain import (
     RecurrenceSchedule,
     TaskDayStatus,
@@ -32,6 +33,9 @@ class CreateTaskRequest(BaseModel):
     recurrence_schedule: RecurrenceSchedule | None = None
     recurrence_weekdays: list[int] = Field(default_factory=list)
     due_time: time | None = None
+    #: Left out means "use the profile's task defaults", which is how a default is
+    #: copied onto a new item instead of being referenced by it.
+    reminders: ReminderSettingsPayload | None = None
 
     @model_validator(mode="after")
     def validate_placement_day(self) -> "CreateTaskRequest":
@@ -128,6 +132,7 @@ class UpdateTaskRequest(BaseModel):
     recurrence_schedule: RecurrenceSchedule | None = None
     recurrence_weekdays: list[int] | None = None
     due_time: time | None = None
+    reminders: ReminderSettingsPayload | None = None
 
     @model_validator(mode="after")
     def validate_at_least_one_field(self) -> "UpdateTaskRequest":
@@ -165,9 +170,17 @@ class TaskResponse(BaseModel):
     subtask_completed_count: int
     subtask_total_count: int
     subtask_progress_percent: int
+    #: Silenced rules are included, so the form can show a reminder the user
+    #: switched off from a notification as something they can switch back on.
+    reminders: list[ReminderRuleResponse] = Field(default_factory=list)
 
     @classmethod
-    def from_task(cls, task: Task, occurrence: TaskOccurrence | None = None) -> "TaskResponse":
+    def from_task(
+        cls,
+        task: Task,
+        occurrence: TaskOccurrence | None = None,
+        reminders: list[ReminderRuleResponse] | None = None,
+    ) -> "TaskResponse":
         completed_count = sum(subtask.completed_at is not None for subtask in task.subtasks)
         total_count = len(task.subtasks)
         return cls(
@@ -196,4 +209,5 @@ class TaskResponse(BaseModel):
             subtask_progress_percent=round((completed_count / total_count) * 100)
             if total_count
             else 0,
+            reminders=reminders or [],
         )

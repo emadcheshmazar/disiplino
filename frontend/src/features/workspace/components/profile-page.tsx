@@ -12,6 +12,7 @@ import {
   getInboxTasks,
   unarchiveTask,
 } from "@/features/tasks/api/task-client";
+import { NotificationsPanel } from "@/features/notifications/components/notifications-panel";
 import {
   type AppLocale,
   type ThemePreference,
@@ -28,7 +29,7 @@ interface ProfilePageProps {
   backlogRevision: number;
 }
 
-type ProfilePanel = "settings" | "archive" | "backlog";
+type ProfilePanel = "settings" | "notifications" | "archive" | "backlog";
 
 function ArchivePanel({ onNotice, onError }: Readonly<{ onNotice: (message: string) => void; onError: (message: string) => void }>) {
   const { t } = useAppPreferences();
@@ -252,6 +253,21 @@ export function ProfilePage({
                   ))}
                 </div>
               </section>
+            </div>
+          ) : null}
+        </section>
+
+        <section className="profile-panel">
+          <button className="profile-panel__toggle" type="button" aria-expanded={openPanel === "notifications"} onClick={() => togglePanel("notifications")}>
+            <span>
+              <strong>{t("notifications")}</strong>
+              <small>{t("notificationsDescription")}</small>
+            </span>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m7 10 5 5 5-5" /></svg>
+          </button>
+          {openPanel === "notifications" ? (
+            <div className="profile-panel__body">
+              <NotificationsPanel onNotice={onNotice} onError={onError} />
             </div>
           ) : null}
         </section>

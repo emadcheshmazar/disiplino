@@ -1,6 +1,6 @@
 import { PROFILE_TOKEN_HEADER, ProfileApiError, sendRequest } from "@/features/identity/api/profile-client";
 import { readTokenProtectedImage } from "@/features/media/image-request";
-import type { Label, Task, TaskPriority } from "@/features/identity/types";
+import type { Label, ReminderSettingsPayload, Task, TaskPriority } from "@/features/identity/types";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "http://localhost:8000/api/v1";
@@ -77,6 +77,7 @@ export function createTask(
     recurrence_schedule?: "daily" | "weekly";
     recurrence_weekdays?: number[];
     due_time?: string | null;
+    reminders?: ReminderSettingsPayload;
   },
 ): Promise<Task> {
   return taskRequest<Task>("/tasks", {
@@ -154,6 +155,7 @@ export function updateTask(
     recurrence_schedule?: "daily" | "weekly" | null;
     recurrence_weekdays?: number[];
     due_time?: string | null;
+    reminders?: ReminderSettingsPayload;
   },
 ): Promise<Task> {
   return taskRequest<Task>(`/tasks/${taskId}`, {

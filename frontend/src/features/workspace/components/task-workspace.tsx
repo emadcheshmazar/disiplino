@@ -27,6 +27,15 @@ import {
 import { PRIORITY_ORDER } from "@/features/tasks/lib/priority";
 import { useTaskImages } from "@/features/tasks/lib/use-task-images";
 import { ProfileApiError } from "@/features/identity/api/profile-client";
+import { ReminderCard } from "@/features/notifications/components/reminder-card";
+import {
+  ReminderField,
+  reminderValueFromRules,
+  toReminderPayload,
+  type ReminderFieldValue,
+} from "@/features/notifications/components/reminder-field";
+import { bootstrapNotifications } from "@/features/notifications/lib/bootstrap-notifications";
+import { useDueReminders } from "@/features/notifications/lib/use-due-reminders";
 import { useAppPreferences } from "@/features/preferences/preferences-provider";
 import { JalaliDatePicker } from "@/features/calendar/components/jalali-date-picker";
 import { formatJalaliDay, formatJalaliShort, todayIsoDay } from "@/features/calendar/lib/jalali";
@@ -51,6 +60,7 @@ interface TaskDraft {
   /** Gregorian ISO day the task belongs to; recurring tasks start today. */
   day: string;
   dueTime: string;
+  reminders: ReminderFieldValue;
 }
 
 function taskDraft(task: Task | undefined, day: string): TaskDraft {
@@ -63,6 +73,7 @@ function taskDraft(task: Task | undefined, day: string): TaskDraft {
     recurrenceWeekdays: task?.recurrence_weekdays ?? [],
     day: task?.occurrence_day ?? day,
     dueTime: task?.due_time?.slice(0, 5) ?? "",
+    reminders: reminderValueFromRules(task?.reminders, "task"),
   };
 }
 
@@ -291,6 +302,7 @@ function TaskDetailsSheet({ task, backlogItem, today, labels, isBusy, onClose, o
         {!task && !isRecurring ? <JalaliDatePicker label={t("taskDate")} value={draft.day} onChange={(day) => setDraft((current) => ({ ...current, day }))} minIsoDay={today} /> : null}
         <label className="time-field">{t("taskTime")}<input type="time" value={draft.dueTime} onChange={(event) => setDraft((current) => ({ ...current, dueTime: event.target.value }))} /></label>
       </div>
+      <ReminderField kind="task" value={draft.reminders} onChange={(reminders) => setDraft((current) => ({ ...current, reminders }))} disabled={isBusy} />
       <fieldset><legend>{t("priority")}</legend><div className="priority-options">{PRIORITY_ORDER.map((priority) => <button key={priority} type="button" className={draft.priority === priority ? "is-selected" : undefined} onClick={() => setDraft((current) => ({ ...current, priority }))}><PriorityIcon priority={priority} />{t(priority)}</button>)}</div></fieldset>
       <fieldset><legend>{t("labels")}</legend><div className="label-picker">{labels.map((label) => <button key={label.id} type="button" className={draft.labelIds.includes(label.id) ? "is-selected" : undefined} onClick={() => toggleLabel(label.id)}><span style={{ background: label.color }} />{label.title}</button>)}</div>
         <div className="inline-add-form"><input value={newLabelTitle} onChange={(event) => setNewLabelTitle(event.target.value)} placeholder={t("labelNamePlaceholder")} maxLength={48} /><input className="color-input" value={newLabelColor} onChange={(event) => setNewLabelColor(event.target.value)} aria-label={t("labelColor")} type="color" /><button type="button" onClick={() => void handleAddLabel()} disabled={!newLabelTitle.trim() || isBusy}>{t("addLabel")}</button></div>
@@ -319,6 +331,7 @@ export function TaskWorkspace({ profile }: Readonly<{ profile: Profile }>) {
   const [isMutating, setIsMutating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { toasts, showToast, dismissToast } = useToasts();
+  const dueReminders = useDueReminders();
   const today = useMemo(() => todayIsoDay(), []);
   const dateLabel = useMemo(() => formatJalaliDay(today, locale), [locale, today]);
 
@@ -344,6 +357,15 @@ export function TaskWorkspace({ profile }: Readonly<{ profile: Profile }>) {
     const timer = window.setTimeout(() => { void refreshWorkspace(); }, 0);
     return () => window.clearTimeout(timer);
   }, [refreshWorkspace]);
+
+  useEffect(() => {
+    const token = loadProfileToken();
+    if (!token) return;
+    const timer = window.setTimeout(() => {
+      void bootstrapNotifications({ token, locale });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [locale]);
 
   async function runTaskAction(action: () => Promise<void>) { setIsMutating(true); try { await action(); } catch (error) { notifyError(error instanceof ProfileApiError && error.status === 401 ? t("connectionError") : t("taskLoadError")); } finally { setIsMutating(false); } }
   function replaceTask(updatedTask: Task) { setTodayTasks((current) => current.map((task) => task.id === updatedTask.id ? updatedTask : task)); setReviewTasks((current) => current.map((task) => task.id === updatedTask.id ? updatedTask : task)); setSelectedTask(updatedTask); }
@@ -387,6 +409,7 @@ export function TaskWorkspace({ profile }: Readonly<{ profile: Profile }>) {
           priority: draft.priority,
           label_ids: draft.labelIds,
           due_time: draft.dueTime || null,
+          reminders: toReminderPayload(draft.reminders),
         }));
         closeSheet();
         return;
@@ -404,6 +427,7 @@ export function TaskWorkspace({ profile }: Readonly<{ profile: Profile }>) {
         recurrence_schedule: draft.recurrenceSchedule ?? undefined,
         recurrence_weekdays: draft.recurrenceWeekdays,
         due_time: draft.dueTime || null,
+        reminders: toReminderPayload(draft.reminders),
       });
       if (backlogItem) {
         await deleteTask(token, backlogItem.id);
@@ -461,6 +485,17 @@ export function TaskWorkspace({ profile }: Readonly<{ profile: Profile }>) {
         <TaskGroups tasks={todayTasks} isBusy={isMutating} onComplete={handleComplete} onUncheck={handleUncheck} onDetails={setSelectedTask} onArchive={handleArchive} onDelete={handleDelete} />
       </TodayPage>}
     <ToastStack toasts={toasts} onDismiss={dismissToast} />
+    {dueReminders.active ? (
+      <div className="reminder-card-stack">
+        <ReminderCard
+          reminder={dueReminders.active}
+          isBusy={dueReminders.isBusy}
+          onAcknowledge={(reminder) => void dueReminders.acknowledge(reminder)}
+          onDisable={(reminder) => void dueReminders.disable(reminder)}
+          onDismiss={(reminder) => dueReminders.dismiss(reminder.scheduled_id)}
+        />
+      </div>
+    ) : null}
     {openDetails ? <TaskDetailsSheet key={selectedTask?.id ?? backlogItem?.id ?? "new"} task={selectedTask} backlogItem={backlogItem} today={today} labels={labels} isBusy={isMutating} onClose={closeSheet} onSave={saveDetails} onTaskChange={replaceTask} onLabelsChange={async () => { const token = loadProfileToken(); if (token) setLabels(await getLabels(token)); }} onError={notifyError} /> : null}
   </main>;
 }

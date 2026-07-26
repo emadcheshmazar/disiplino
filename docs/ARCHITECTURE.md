@@ -76,7 +76,7 @@ API router → application use case → domain rule → repository port → infr
 | `goals` | Goal، عکس اختیاری آن و reference اختیاری به Task/Habitهای موجود | به project/milestone تبدیل نمی‌شود |
 | `media` | اعتبارسنجی و decode کردن data URL عکس | ذخیره‌سازی و مالکیت فایل با ماژول صاحب داده است |
 | `reports` | query مرور هفتگی | فقط aggregate کوتاه، بدون analytics store |
-| `notifications` | preference و dispatch یادآور | اعلان را بر اساس Task/Habit می‌فرستد، نه منطق جداگانه |
+| `notifications` | settings، reminder rules، scheduled reminders، push subscriptions و dispatch | یادآور را از لنگر Task/Habit/Goal می‌سازد؛ متن ترجمه‌شده نمی‌سازد |
 | `identity` | Profile ناشناس، token نصب و مهاجرت آینده به حساب واقعی | در MVP ثبت‌نام ندارد؛ فقط مالکیت داده‌ی همان نصب را مشخص می‌کند |
 
 `Inbox` یک ماژول یا جدول مستقل نیست؛ query و stateی از Task است که TaskOccurrence فعال ندارد. این انتخاب، دو مدل Task و دو مسیر CRUD ایجاد نمی‌کند.
@@ -99,12 +99,15 @@ API router → application use case → domain rule → repository port → infr
 | `Subtask` | task_id، title، position، completed_at؛ ترتیب checklist و progress از همین داده محاسبه می‌شود |
 | `Label` / `TaskLabel` | لیبل شخصی با نام/رنگ و اتصال چندبه‌چند فقط به Task؛ حذف Label فقط اتصال‌ها را پاک می‌کند |
 | `RecurrenceRule` | برای Task template؛ daily یا selected weekdays، شروع و پایان اختیاری |
-| `Habit` | name، schedule، minimum_value، unit و reminder_time |
+| `Habit` | name، schedule، minimum_value، unit؛ یادآور جداگانه ندارد و از `reminder_rules` می‌آید |
 | `HabitLog` | habit_id، date، completion، value، timestamp؛ منبع streak و heatmap |
 | `DailyEntry` | user_id، date، note؛ یکتا برای هر کاربر/روز |
 | `DailyPhoto` | daily_entry_id، storage_key، metadata، created_at |
 | `Goal` | title، target_date، status، عکس اختیاری (`image_storage_key` و `image_content_type`) و optional recurring_task_id (حداکثر یک مورد) |
-| `NotificationPreference` | اجازه، کانال و زمان‌های مجاز اعلان |
+| `NotificationSettings` | یک‌به‌یک با Profile: timezone، day_end_time، push_enabled، پیش‌فرض offsetهای Task/Habit/Goal و locale |
+| `ReminderRule` | دقیقاً یکی از task_id/habit_id/goal_id، offset_minutes، is_enabled؛ حداکثر پنج قانون برای هر آیتم |
+| `ScheduledReminder` | نمونهٔ زمان‌بندی‌شدهٔ یک قانون برای یک روز محلی؛ fire_at UTC، status و acknowledged_at |
+| `PushSubscription` | provider (`web_push` امروز؛ `fcm`/`apns` برای فاز Capacitor)، endpoint و کلیدهای web push |
 
 ### پروفایل ناشناس و بدون ثبت‌نام
 
@@ -168,6 +171,7 @@ API Today یک `AgendaItem` خواندنی برمی‌گرداند تا Task و 
 - APIهای اولیه‌ی Profile: `POST /profiles/bootstrap`، `GET /profiles/me` و `PATCH /profiles/me`؛ endpointهای `me` به header `X-Disiplino-Profile-Token` نیاز دارند و هیچ endpoint ثبت‌نام یا login در MVP نیست.
 - APIهای Task همگی Profile-scoped هستند: actionهای lifecycle شامل `POST /tasks/rollover`، `POST /tasks/{id}/plan-today`، `POST /tasks/{id}/complete`، `POST /tasks/{id}/uncomplete`، `POST /tasks/{id}/resolve`، `POST /tasks/{id}/archive`، `POST /tasks/{id}/unarchive` و `POST /tasks/{id}/undo-delete` هستند و `GET /tasks/archived` فقط Taskهای آرشیوشده را می‌دهد. `POST/PATCH /tasks` و مسیرهای `/tasks/{id}/subtasks` فقط details/checklist را تغییر می‌دهند و status enum را مستقیم نمی‌پذیرند. `POST /tasks` با `placement=today` یک `day` می‌گیرد که می‌تواند تاریخ آینده باشد؛ در این حالت occurrence برای همان روز ساخته می‌شود و Task تا رسیدن آن روز در Today دیده نمی‌شود. برای recurrence، `day` نقش `recurrence_start` را دارد و occurrence اولیه فقط وقتی ساخته می‌شود که همان روز در برنامه باشد. API Label در `/labels` است و همواره به Profile فعال محدود می‌شود. Frontend تاریخ محلی را به‌صورت ISO date می‌فرستد.
 - API Habit شامل `GET /habits`، `GET /habits/today`، `POST/PATCH /habits`، `DELETE /habits/{id}`، `GET /habits/{id}/heatmap` و `POST /habits/{id}/log` است؛ backend برنامهٔ روز را validate، مقدار Habit را در همان `HabitLog` ثبت و streak را محاسبه می‌کند. archive فقط `is_active` را خاموش می‌کند تا History حفظ شود. API Daily Journal شامل `GET/PATCH /daily-entries/{day}` و مسیرهای عکس است. عکس در client به data URL تبدیل می‌شود، در backend محدودیت و signature بررسی می‌شود و فقط metadata پاسخ JSON می‌گیرد؛ file با header Profile جداگانه خوانده می‌شود. API Calendar شامل فقط `GET /calendar/month`، `GET /calendar/range` و `GET /calendar/days/{day}` است و هیچ endpoint mutation ندارد. `range` برای ماه جلالی لازم است، چون هر ماه جلالی روی دو ماه میلادی می‌افتد؛ backend طول بازه را محدود می‌کند تا query سنگین نشود. تبدیل و نمایش جلالی کامل در frontend انجام می‌شود و API فقط ISO date برمی‌گرداند. API Goal شامل `GET/POST /goals`، `PATCH /goals/{id}`، `POST /goals/{id}/complete`، `POST /goals/{id}/reopen`، `DELETE /goals/{id}` و مسیرهای عکس (`PUT`/`GET`/`DELETE /goals/{id}/image`) است؛ عکس Goal همان قرارداد Daily Photo را دارد: data URL در client، اعتبارسنجی مشترک در `media`، فایل در `MEDIA_ROOT` و metadata در پاسخ JSON.
+- API Notifications زیر `/notifications` است: settings، VAPID public key، subscriptions، test، due، acknowledge و disable-rule. قوانین یادآور endpoint جدا ندارند و داخل payload ساخت/ویرایش Task/Habit/Goal به‌صورت `reminders` می‌آیند. هماهنگی دو سرویس در لایهٔ route انجام می‌شود تا ماژول‌های آیتم به `notifications` وابسته نشوند.
 - transitionهای Task باید action-based و server-validated باشند؛ مانند `plan_today`، `complete`، `move_to_today`، `resolve` و `delete`، نه تغییر مستقیم enum از سمت client.
 - فهرست method مجاز در CORS از schema OpenAPI مشتق می‌شود، نه از یک لیست دستی. method جانمانده فقط در preflight مرورگر شکست می‌خورد، پس تست سمت سرور و curl سبز می‌مانند در حالی که قابلیت برای همهٔ کاربران خراب است؛ `tests/test_cors.py` این پوشش را تضمین می‌کند.
 
@@ -179,7 +183,9 @@ API Today یک `AgendaItem` خواندنی برمی‌گرداند تا Task و 
 - فرم Task در Today و Inbox یک component و یک contract مشترک دارد؛ تنها default placement متفاوت است.
 - mutation روی Calendar ممنوع است؛ History UI باید از نظر فنی read-only باقی بماند.
 - تمام surfaceهای frontend باید RTL-first، mobile-first و دارای target لمسی حداقل `44×44px` باشند؛ `UX-FOUNDATIONS.md` قرارداد UX مرجع است.
-- تاریخ نمایش‌داده‌شده برای کاربر جلالی/فارسی است؛ timezone کاربر در مرز API برای Today، بستن روز و History اعمال می‌شود.
+- تاریخ نمایش‌داده‌شده برای کاربر جلالی/فارسی است؛ timezone و day_end_time در `NotificationSettings` نگه داشته می‌شوند و materializer یادآور لنگرها را در همان timezone می‌سازد.
+- PWA با `manifest.webmanifest` و Service Worker دست‌نویس (`public/sw.js`) نصب‌پذیر است. بک‌اند payload ساختاریافته می‌فرستد و SW متن fa/en را از catalog خودش می‌سازد؛ token، locale و apiBaseUrl از IndexedDB (`disiplino-sw`) خوانده می‌شوند چون SW به localStorage دسترسی ندارد.
+- Scheduler یادآور درون‌فرایندی در lifespan FastAPI با tick حدود ۶۰ ثانیه اجرا می‌شود (`enable_reminder_scheduler`). Materializer پنجرهٔ ۴۸ساعته را upsert می‌کند و Dispatcher با claim اتمیک ارسال می‌کند. Web Push با `pywebpush` پشت Protocol است تا FCM بعداً کنارش بنشیند. کلیدهای VAPID فقط از env می‌آیند؛ بدون آن‌ها اپ بالا می‌آید ولی فقط کارت درون‌اپ کار می‌کند.
 - reduced motion، keyboard navigation، screen-reader label و کنتراست WCAG AA بخشی از definition of done کامپوننت‌های مشترک‌اند.
 - رنگ، spacing، radius، elevation و تم روشن/تیره با semantic design token در frontend تعریف می‌شوند؛ انتخاب اولیه‌ی تم از `prefers-color-scheme` است و نباید منطق یا route جدیدی بسازد.
 - UI frontend فقط دو locale `fa` و `en` را ارائه می‌کند. locale فعال `lang` و `dir` ریشه را تعیین می‌کند؛ کامپوننت‌ها از CSS logical properties استفاده می‌کنند. تاریخ/عدد در client format می‌شوند و API فقط ISO/date valueهای language-neutral بازمی‌گرداند.
@@ -215,6 +221,7 @@ API Today یک `AgendaItem` خواندنی برمی‌گرداند تا Task و 
 
 این جداسازی به سرویس اجازه می‌دهد یک carry-over را با شناسه‌ی رخداد خودش complete/resolve کند؛ حتی وقتی همان Task تکراری برای امروز occurrence برنامه‌ریزی‌شده دارد. actionهای `complete`، `plan-today` و `resolve` یک `occurrence_id` اختیاری می‌پذیرند تا client هیچ‌گاه به حدس‌زدن رخداد متکی نباشد.
 
-- provider دقیق push notification و نیاز واقعی به Redis/worker
-- محدودیت حجم/فرمت Daily Photo
+- Web Push با VAPID پیاده‌سازی شده است. فاز بعدی برای APK: Capacitor + FCM (و در صورت نیاز iOS بومی، APNs با Mac و حساب توسعه‌دهندهٔ اپل). مدل `PushSubscription.provider` از حالا چندارائه‌دهنده است تا migration بعدی دردناک نباشد.
+- نیاز واقعی به Redis/worker برای صف اعلان هنوز اثبات نشده؛ scheduler تک‌worker با claim اتمیک کافی است.
+- محدودیت حجم/فرمت Daily Photo (۵MB، JPEG/PNG/WebP) بسته‌شده است.
 - زمان و روش اتصال Profile ناشناس به account واقعی پس از MVP

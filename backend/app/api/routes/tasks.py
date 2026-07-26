@@ -1,5 +1,6 @@
 """Action-based Task API for Inbox and Today."""
 
+from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import Annotated
 from uuid import UUID
@@ -8,11 +9,16 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 
 from app.api.dependencies.identity import get_current_profile
+from app.api.dependencies.notifications import get_notification_service
 from app.api.dependencies.tasks import get_task_image_service, get_task_service
 from app.modules.identity.models import Profile
 from app.modules.media.images import ImageValidationError
+from app.modules.notifications.domain import NotificationDomainError, ReminderItemType
+from app.modules.notifications.schemas import ReminderRuleResponse
+from app.modules.notifications.service import NotificationService
 from app.modules.tasks.domain import TaskDomainError, TaskImageNotFoundError, TaskNotFoundError
 from app.modules.tasks.images import TaskImageService
+from app.modules.tasks.models import Task, TaskOccurrence
 from app.modules.tasks.schemas import (
     CreateSubtaskRequest,
     CreateTaskRequest,
@@ -41,11 +47,53 @@ def task_error_to_http_exception(error: TaskDomainError) -> HTTPException:
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error))
 
 
+def reminder_error_to_http_exception(error: NotificationDomainError) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error))
+
+
+async def task_response(
+    notifications: NotificationService,
+    profile_id: UUID,
+    task: Task,
+    occurrence: TaskOccurrence | None = None,
+) -> TaskResponse:
+    """Serialize one task together with the reminders it currently carries.
+
+    The two services meet here rather than inside `TaskService`, so the task
+    module never learns that reminders exist.
+    """
+    rules = await notifications.list_item_rules(
+        profile_id=profile_id, item_type=ReminderItemType.TASK, item_id=task.id
+    )
+    return TaskResponse.from_task(
+        task, occurrence, reminders=ReminderRuleResponse.from_rules(rules)
+    )
+
+
+async def task_responses(
+    notifications: NotificationService,
+    profile_id: UUID,
+    items: Sequence[tuple[Task, TaskOccurrence | None]],
+) -> list[TaskResponse]:
+    rules = await notifications.rules_by_item(
+        profile_id=profile_id,
+        item_type=ReminderItemType.TASK,
+        item_ids=[task.id for task, _ in items],
+    )
+    return [
+        TaskResponse.from_task(
+            task, occurrence, reminders=ReminderRuleResponse.from_rules(rules[task.id])
+        )
+        for task, occurrence in items
+    ]
+
+
 @router.post("", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
 async def create_task(
     payload: CreateTaskRequest,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     task = await service.create(
         profile_id=profile.id,
@@ -59,25 +107,37 @@ async def create_task(
         recurrence_weekdays=payload.recurrence_weekdays,
         due_time=payload.due_time,
     )
-    return TaskResponse.from_task(task)
+    try:
+        rules = await notifications.sync_item_rules(
+            profile_id=profile.id,
+            item_type=ReminderItemType.TASK,
+            item_id=task.id,
+            payload=payload.reminders,
+            use_defaults=True,
+        )
+    except NotificationDomainError as error:
+        raise reminder_error_to_http_exception(error) from error
+    return TaskResponse.from_task(task, reminders=ReminderRuleResponse.from_rules(rules))
 
 
 @router.get("/inbox", response_model=list[TaskResponse])
 async def list_inbox_tasks(
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> list[TaskResponse]:
     tasks = await service.list_inbox(profile_id=profile.id)
-    return [TaskResponse.from_task(task) for task in tasks]
+    return await task_responses(notifications, profile.id, [(task, None) for task in tasks])
 
 
 @router.get("/archived", response_model=list[TaskResponse])
 async def list_archived_tasks(
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> list[TaskResponse]:
     tasks = await service.list_archived(profile_id=profile.id)
-    return [TaskResponse.from_task(task) for task in tasks]
+    return await task_responses(notifications, profile.id, [(task, None) for task in tasks])
 
 
 @router.get("/today", response_model=list[TaskResponse])
@@ -85,18 +145,20 @@ async def list_today_tasks(
     day: date,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> list[TaskResponse]:
     tasks = await service.list_today(profile_id=profile.id, day=day)
-    return [TaskResponse.from_task(task, occurrence) for task, occurrence in tasks]
+    return await task_responses(notifications, profile.id, list(tasks))
 
 
 @router.get("/review", response_model=list[TaskResponse])
 async def list_review_tasks(
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> list[TaskResponse]:
     tasks = await service.list_review_pending(profile_id=profile.id)
-    return [TaskResponse.from_task(task, occurrence) for task, occurrence in tasks]
+    return await task_responses(notifications, profile.id, list(tasks))
 
 
 @router.post("/rollover", response_model=RolloverResponse)
@@ -115,6 +177,7 @@ async def plan_task_today(
     payload: TaskDayRequest,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.plan_today(
@@ -125,7 +188,7 @@ async def plan_task_today(
         )
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)
 
 
 @router.post("/{task_id}/complete", response_model=TaskResponse)
@@ -134,6 +197,7 @@ async def complete_task(
     payload: TaskDayRequest,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.complete(
@@ -144,7 +208,7 @@ async def complete_task(
         )
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)
 
 
 @router.post("/{task_id}/uncomplete", response_model=TaskResponse)
@@ -153,6 +217,7 @@ async def uncomplete_task(
     payload: TaskDayRequest,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.uncomplete(
@@ -163,7 +228,7 @@ async def uncomplete_task(
         )
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)
 
 
 @router.post("/{task_id}/archive", response_model=TaskResponse)
@@ -171,12 +236,13 @@ async def archive_task(
     task_id: UUID,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.archive(profile_id=profile.id, task_id=task_id)
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)
 
 
 @router.post("/{task_id}/unarchive", response_model=TaskResponse)
@@ -184,12 +250,13 @@ async def unarchive_task(
     task_id: UUID,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.unarchive(profile_id=profile.id, task_id=task_id)
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)
 
 
 @router.post("/{task_id}/resolve", response_model=TaskResponse)
@@ -198,6 +265,7 @@ async def resolve_task_review(
     payload: ResolveTaskRequest,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.resolve_review(
@@ -208,7 +276,7 @@ async def resolve_task_review(
         )
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)
 
 
 @router.patch("/{task_id}", response_model=TaskResponse)
@@ -217,6 +285,7 @@ async def update_task(
     payload: UpdateTaskRequest,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.update_task(
@@ -233,7 +302,16 @@ async def update_task(
         )
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    try:
+        rules = await notifications.sync_item_rules(
+            profile_id=profile.id,
+            item_type=ReminderItemType.TASK,
+            item_id=task.id,
+            payload=payload.reminders if "reminders" in payload.model_fields_set else None,
+        )
+    except NotificationDomainError as error:
+        raise reminder_error_to_http_exception(error) from error
+    return TaskResponse.from_task(task, reminders=ReminderRuleResponse.from_rules(rules))
 
 
 @router.post(
@@ -244,6 +322,7 @@ async def create_subtask(
     payload: CreateSubtaskRequest,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.create_subtask(
@@ -251,7 +330,7 @@ async def create_subtask(
         )
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)
 
 
 @router.patch("/{task_id}/subtasks/{subtask_id}", response_model=TaskResponse)
@@ -261,6 +340,7 @@ async def update_subtask(
     payload: UpdateSubtaskRequest,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.update_subtask(
@@ -273,7 +353,7 @@ async def update_subtask(
         )
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)
 
 
 @router.delete("/{task_id}/subtasks/{subtask_id}", response_model=TaskResponse)
@@ -282,6 +362,7 @@ async def delete_subtask(
     subtask_id: UUID,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.delete_subtask(
@@ -289,7 +370,7 @@ async def delete_subtask(
         )
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)
 
 
 @router.put("/{task_id}/image", response_model=TaskResponse)
@@ -298,6 +379,7 @@ async def set_task_image(
     payload: TaskImageRequest,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskImageService, Depends(get_task_image_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.set(profile_id=profile.id, task_id=task_id, data_url=payload.data_url)
@@ -307,7 +389,7 @@ async def set_task_image(
         ) from error
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)
 
 
 @router.get("/{task_id}/image")
@@ -328,12 +410,13 @@ async def delete_task_image(
     task_id: UUID,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskImageService, Depends(get_task_image_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.delete(profile_id=profile.id, task_id=task_id)
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)
 
 
 @router.delete("/{task_id}", response_model=DeleteTaskResponse)
@@ -354,9 +437,10 @@ async def undo_task_delete(
     task_id: UUID,
     profile: Annotated[Profile, Depends(get_current_profile)],
     service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
 ) -> TaskResponse:
     try:
         task = await service.undo_delete(profile_id=profile.id, task_id=task_id)
     except TaskDomainError as error:
         raise task_error_to_http_exception(error) from error
-    return TaskResponse.from_task(task)
+    return await task_response(notifications, profile.id, task)

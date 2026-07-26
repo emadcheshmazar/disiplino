@@ -5,6 +5,7 @@ import app.modules.daily_journal.models  # noqa: F401
 import app.modules.habits.models  # noqa: F401
 import app.modules.goals.models  # noqa: F401
 import app.modules.identity.models  # noqa: F401
+import app.modules.notifications.models  # noqa: F401
 import app.modules.tasks.models  # noqa: F401
 from alembic import context
 from app.core.config import settings

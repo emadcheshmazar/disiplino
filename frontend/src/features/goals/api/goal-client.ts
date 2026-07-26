@@ -1,6 +1,6 @@
 import { PROFILE_TOKEN_HEADER, ProfileApiError, sendRequest } from "@/features/identity/api/profile-client";
 import { readTokenProtectedImage } from "@/features/media/image-request";
-import type { Goal } from "@/features/identity/types";
+import type { Goal, ReminderSettingsPayload } from "@/features/identity/types";
 
 const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "http://localhost:8000/api/v1";
 
@@ -9,6 +9,7 @@ export interface GoalInput {
   target_date: string;
   show_on_today?: boolean;
   actions?: Array<{ item_type: "task" | "habit"; item_id: string }>;
+  reminders?: ReminderSettingsPayload;
 }
 
 async function request<T>(path: string, token: string, options: RequestInit = {}): Promise<T> {

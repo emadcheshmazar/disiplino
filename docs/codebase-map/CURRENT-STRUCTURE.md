@@ -5,8 +5,13 @@
 ```text
 C:\emad\disiplino\
 ├── frontend/                         # Next.js 16 + TypeScript + Tailwind CSS
-│   ├── src/app/layout.tsx             # metadata، زبان فارسی و RTL سراسری
-│   ├── src/app/globals.css            # semantic tokenهای light/dark، نوار پایین، توست و کارت هدف
+│   ├── public/
+│   │   ├── manifest.webmanifest       # Web App Manifest نصب‌پذیر
+│   │   ├── sw.js                      # Service Worker دست‌نویس (push، actions، صف آفلاین)
+│   │   ├── icon-192.png
+│   │   └── icon-512.png
+│   ├── src/app/layout.tsx             # metadata، manifest، theme-color، زبان فارسی و RTL
+│   ├── src/app/globals.css            # semantic tokenها، نوار پایین، توست، چیپ یادآور و کارت
 │   ├── src/app/page.tsx               # composition صفحه‌ی نخست
 │   ├── src/features/identity/         # API client، token storage و onboarding نام‌محور
 │   ├── src/features/preferences/       # ترجمه fa/en، direction و preference تم محلی
@@ -20,49 +25,44 @@ C:\emad\disiplino\
 │   ├── src/features/calendar/components/ # date picker جلالی مشترک همهٔ فرم‌ها
 │   ├── src/features/media/             # خواندن و اعتبارسنجی فایل عکس، هم‌قاعده با backend
 │   ├── src/features/reports/           # API client مرور هفتگی
+│   ├── src/features/notifications/     # client، SW bridge، push hook، reminder-field و کارت درون‌اپ
 │   ├── src/features/workspace/         # صفحه‌های Today/Habits/Goals/Calendar/Profile، Details و توست
-│   ├── next.config.ts                 # standalone output برای Docker
+│   ├── next.config.ts                 # output: "export" برای static/PWA/Capacitor
 │   ├── package.json                    # وابستگی‌ها شامل `jalaali-js`
 │   ├── Dockerfile                     # image production مستقل frontend
 │   └── package-lock.json              # lockfile وابستگی‌های Node
 ├── backend/                           # FastAPI + Python 3.13
-│   ├── app/main.py                    # factory اپ، CORS مشتق از OpenAPI و router versioned
+│   ├── app/main.py                    # factory اپ، lifespan scheduler و CORS
 │   ├── app/api/router.py              # تجمیع routeهای API versioned
 │   ├── app/api/routes/health.py       # `GET /api/v1/health`
 │   ├── app/api/routes/profiles.py     # bootstrap، me و ویرایش نام Profile
-│   ├── app/api/routes/tasks.py         # action API برای Task/Today/Inbox/review، uncomplete و archive
+│   ├── app/api/routes/tasks.py         # action API برای Task + sync یادآور در route
 │   ├── app/api/routes/labels.py        # CRUD profile-scoped برای Labelهای Task
-│   ├── app/api/routes/habits.py        # create/manage Habit و occurrence امروز
+│   ├── app/api/routes/habits.py        # Habit + sync یادآور در route
 │   ├── app/api/routes/daily_journal.py # note/photo روز و دسترسی file مالک‌محور
-│   ├── app/api/routes/goals.py         # Goal، complete/reopen و مسیرهای عکس هدف
+│   ├── app/api/routes/goals.py         # Goal + sync یادآور در route
 │   ├── app/api/routes/calendar.py      # query read-only ماه، بازه و روز
 │   ├── app/api/routes/reports.py       # query مرور هفتگی
-│   ├── app/api/dependencies/           # وابستگی Profile، Task، Habit، Journal، Goal و Calendar
-│   ├── app/core/config.py             # settings type-safe و environment
+│   ├── app/api/routes/notifications.py # settings، VAPID، subscriptions، due، ack، disable، test
+│   ├── app/api/dependencies/           # وابستگی Profile، Task، Habit، Journal، Goal، Calendar و Notifications
+│   ├── app/core/config.py             # settings type-safe شامل VAPID و scheduler
 │   ├── app/core/database.py           # engine، Base و session transaction per request
 │   ├── app/modules/identity/          # model، service، repository، domain و DTOهای Profile
 │   ├── app/modules/tasks/             # Task/TaskOccurrence/Subtask/Label و use caseهای lifecycle
 │   ├── app/modules/habits/            # Habit/HabitLog، schedule، مقدار و streak
 │   ├── app/modules/daily_journal/     # DailyEntry/DailyPhoto و ذخیره‌سازی عکس روز
 │   ├── app/modules/goals/             # Goal، اقدام‌های متصل و عکس هدف
-│   ├── app/modules/media/images.py    # اعتبارسنجی مشترک data URL عکس (type، حجم، signature)
-│   ├── app/modules/calendar/           # read model بازه/ماه/روز از Task، Habit، Journal و Goal
-│   ├── migrations/                    # Alembic async + migrationهای profiles تا task archive
-│   ├── tests/test_identity.py          # تست domain و APIهای Profile با repository حافظه‌ای
-│   ├── tests/test_task_service.py      # تست Inbox/Today، ownership، rollover، uncomplete و archive
-│   ├── tests/test_habit_service.py     # تست schedule، مقدار، streak و heatmap
-│   ├── tests/test_daily_journal_service.py # تست note و ذخیره/حذف عکس روز
-│   ├── tests/conftest.py               # fixture دیتابیس موقت ساخته‌شده از خود مدل‌ها
-│   ├── tests/test_goal_service.py      # تست serialization هدف، عکس، ویرایش و مرز Profile
-│   ├── tests/test_calendar_service.py  # تست نمایش روزهای Task تکرارشونده و جدا‌بودن plan از History
-│   ├── tests/test_health.py            # تست API health
-│   ├── tests/test_cors.py              # تست preflight برای همهٔ methodهای API
-│   ├── pyproject.toml                 # وابستگی‌ها و quality config
-│   ├── requirements.lock              # snapshot نسخه‌های نصب‌شده در فاز ۰
+│   ├── app/modules/media/images.py    # اعتبارسنجی مشترک data URL عکس
+│   ├── app/modules/calendar/           # read model بازه/ماه/روز
+│   ├── app/modules/notifications/     # settings، rules، materializer، dispatcher، web push
+│   ├── migrations/                    # Alembic async + migrationهای profiles تا notifications
+│   ├── tests/                         # identity، task، habit، journal، goal، calendar، notifications، reminder
+│   ├── pyproject.toml                 # وابستگی‌ها شامل pywebpush، cryptography، tzdata
+│   ├── requirements.lock              # snapshot نسخه‌های نصب‌شده
 │   └── Dockerfile                     # image production مستقل backend
 ├── docs/                              # منبع حقیقت محصول و پروژه
 ├── infra/README.md                    # مرز config زیرساخت و secretها
-├── docker-compose.yml                 # frontend، backend، PostgreSQL و volumeهای پایدار
+├── docker-compose.yml                 # frontend، backend، PostgreSQL، volumeها و VAPID
 ├── .env.example                       # نمونه متغیرهای محیطی بدون secret واقعی
 └── README.md                          # راهنمای اجرا و quality check محلی
 ```
@@ -72,14 +72,15 @@ C:\emad\disiplino\
 | ماژول | وضعیت | توضیح |
 | --- | --- | --- |
 | Identity/Profile | پیاده‌سازی‌شده | Profile نام‌محور، token هش‌شده، bootstrap، read و ویرایش نام از صفحهٔ Profile؛ account وجود ندارد |
-| Tasks | پیاده‌سازی‌شده | Task یک‌باره/تکرارشونده، TaskOccurrence، description، تاریخ و ساعت، Label، Subtask، progress، cascade completion، Inbox/Today/review، rollover، edit، uncomplete، archive/unarchive و soft-delete/Undo |
+| Tasks | پیاده‌سازی‌شده | Task یک‌باره/تکرارشونده، TaskOccurrence، description، تاریخ و ساعت، Label، Subtask، progress، cascade completion، Inbox/Today/review، rollover، edit، uncomplete، archive/unarchive و soft-delete/Undo؛ فیلد `reminders` در create/update |
 | Today | پیاده‌سازی‌شده | دو بخش ثابت Tasks و Habits امروز، گروه‌بندی قورباغه/مهم/عادی، Quick Add با accordion جزئیات، تعیین‌تکلیف روز قبل و Undo |
-| Habits | پیاده‌سازی‌شده | Habit روزانه/روزهای منتخب، مقدار/حداقل با progress bar و دکمهٔ ثبت، HabitLog، streak، edit/archive و heatmap ۲۸روزه در صفحهٔ Habits |
-| Profile panel | پیاده‌سازی‌شده | تغییر نام، زبان و تم به‌همراه دو بخش Backlog (ساخت و تبدیل به تسک) و Archive (فهرست و بازگردانی) |
+| Habits | پیاده‌سازی‌شده | Habit روزانه/روزهای منتخب، مقدار/حداقل با progress bar، HabitLog، streak، edit/archive، heatmap و فیلد یادآور |
+| Profile panel | پیاده‌سازی‌شده | تغییر نام، زبان و تم، پنل اعلان‌ها، Backlog و Archive |
 | Daily Journal | پایه پیاده‌سازی‌شده | یک note و چند photo برای هر روز؛ عکس با کنترل نوع/حجم و مالکیت Profile |
-| Goals | پیاده‌سازی‌شده | Goal با موعد، اقدام‌های متصل، complete/reopen، حذف و عکس اختیاری؛ کارت مربعی با عکس در صفحهٔ مستقل |
-| Calendar History | پیاده‌سازی‌شده | تقویم جلالی با query بازه، فیلتر Task/Habit/Goal/Journal، عکس هدف در روز موعد و detail کاملاً read-only |
-| Media | پیاده‌سازی‌شده | اعتبارسنجی مشترک عکس برای Journal و Goal؛ ذخیره‌سازی با ماژول صاحب داده است |
+| Goals | پیاده‌سازی‌شده | Goal با موعد، اقدام‌های متصل، complete/reopen، حذف، عکس اختیاری و فیلد یادآور |
+| Calendar History | پیاده‌سازی‌شده | تقویم جلالی با query بازه، فیلتر Task/Habit/Goal/Journal و detail کاملاً read-only |
+| Media | پیاده‌سازی‌شده | اعتبارسنجی مشترک عکس برای Journal و Goal |
 | Reports | پایه پیاده‌سازی‌شده | مرور هفتگی aggregate بدون analytics store |
+| Notifications | پیاده‌سازی‌شده | settings، reminder rules، scheduled reminders، Web Push، scheduler، کارت درون‌اپ و PWA |
 | Language/Theme | پایه پیاده‌سازی‌شده | catalog فارسی/انگلیسی، RTL/LTR و preference تم سیستم/روشن/تیره در device-local frontend |
-| Database schema | پیاده‌سازی‌شده | migrationهای `profiles`، `tasks`، `task details`، `habit/journal`، `goals/recurrence`، `goal actions`، `task occurrences`، `goal image` و `task archive` آماده‌اند |
+| Database schema | پیاده‌سازی‌شده | migrationهای profiles تا notifications آماده‌اند |

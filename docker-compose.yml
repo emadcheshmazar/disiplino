@@ -23,6 +23,9 @@ services:
       CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-http://localhost:3000}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-disiplino}:${POSTGRES_PASSWORD:-disiplino_dev_password}@db:5432/${POSTGRES_DB:-disiplino}
       MEDIA_ROOT: ${MEDIA_ROOT:-/app/media}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:reminders@disiplino.app}
     depends_on:
       db:
         condition: service_healthy

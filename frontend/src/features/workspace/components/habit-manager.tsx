@@ -10,6 +10,12 @@ import {
   getHabits,
   updateHabit,
 } from "@/features/habits/api/habit-client";
+import {
+  ReminderField,
+  reminderValueFromRules,
+  toReminderPayload,
+  type ReminderFieldValue,
+} from "@/features/notifications/components/reminder-field";
 import { useAppPreferences } from "@/features/preferences/preferences-provider";
 import { WeekdayPicker } from "@/features/workspace/components/weekday-picker";
 
@@ -30,6 +36,7 @@ export function HabitManager({ day, onChanged, onClose, onError }: Readonly<Habi
   const [selectedDays, setSelectedDays] = useState<number[]>([]);
   const [minimum, setMinimum] = useState("");
   const [unit, setUnit] = useState("");
+  const [reminders, setReminders] = useState<ReminderFieldValue>(() => reminderValueFromRules(undefined, "habit"));
 
   const load = useCallback(async () => {
     const token = loadProfileToken();
@@ -57,6 +64,7 @@ export function HabitManager({ day, onChanged, onClose, onError }: Readonly<Habi
     setSelectedDays(habit.weekdays);
     setMinimum(habit.minimum_value ?? "");
     setUnit(habit.unit ?? "");
+    setReminders(reminderValueFromRules(habit.reminders, "habit"));
     try {
       setHeatmap(await getHabitHeatmap(token, habit.id, day));
     } catch {
@@ -75,6 +83,7 @@ export function HabitManager({ day, onChanged, onClose, onError }: Readonly<Habi
         weekdays: schedule === "weekly" ? selectedDays : [],
         minimum_value: minimum || null,
         unit: minimum ? unit || null : null,
+        reminders: toReminderPayload(reminders),
       });
       setEditingHabit(null);
       setHeatmap(null);
@@ -134,6 +143,7 @@ export function HabitManager({ day, onChanged, onClose, onError }: Readonly<Habi
             <input type="number" min="0" step="0.1" value={minimum} onChange={(event) => setMinimum(event.target.value)} placeholder={t("minimum")} />
             <input value={unit} onChange={(event) => setUnit(event.target.value)} placeholder={t("unit")} maxLength={24} />
           </div>
+          <ReminderField kind="habit" value={reminders} onChange={setReminders} />
           <button className="secondary-button" type="submit" disabled={!title.trim() || (schedule === "weekly" && selectedDays.length === 0)}>{t("save")}</button>
         </form>
       ) : null}

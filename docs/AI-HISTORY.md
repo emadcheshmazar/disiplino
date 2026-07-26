@@ -16,6 +16,20 @@
 - کار/ریسک بعدی:
 ```
 
+## 2026-07-26 — PWA و یادآور چندفاصله (پایان فاز ۴)
+
+- فاز: ۴
+- درخواست/هدف: بستن باقی‌ماندهٔ فاز ۴ با PWA، اشتراک Web Push، کنش‌های تایید/خاموش‌کردن، فیلد یادآور در فرم‌ها، پنل اعلان‌ها، کارت درون‌اپ و همگام‌سازی مستندات.
+- تغییر انجام‌شده:
+  - **PWA:** `manifest.webmanifest`، آیکن ۱۹۲/۵۱۲، لینک در `layout.tsx`، Service Worker دست‌نویس `public/sw.js` و جریان نصب (دکمهٔ `beforeinstallprompt` + راهنمای iOS).
+  - **Frontend notifications:** `features/notifications` با client، پل IndexedDB، هوک push، `reminder-field` مشترک، `reminder-card`، پنل Profile و bootstrap timezone/locale.
+  - **SW actions:** feature detection روی `Notification.maxActions`، ack/disable با صف آفلاین، `postMessage` وقتی اپ باز است و deep link `/?reminder=` برای iOS.
+  - **Docs/env:** `ARCHITECTURE`، `PROJECT-STATE`، codebase-map و `AI-HISTORY` به‌روز شدند؛ VAPID از قبل در `.env.example` و `docker-compose.yml` بود و همان قرارداد حفظ شد. فاز آیندهٔ Capacitor/FCM ثبت شد.
+- تصمیم‌ها و دلیل: کارت درون‌اپ مسیر درجه‌یک است چون iOS دکمه‌های اعلان ندارد. قوانین یادآور endpoint جدا ندارند تا جریان موازی ساخته نشود. Materializer سمت سرور invalidation از ماژول‌های آیتم را بی‌نیاز می‌کند.
+- اعتبارسنجی: frontend `npm run lint` و `npm run build` پس از رفع lint مربوط به setState در effect؛ TypeScript در build پاس شد.
+- مستندات به‌روزشده: `ARCHITECTURE.md`، `PROJECT-STATE.md`، `PRODUCT-DECISIONS.md`، `codebase-map/*`، `README.md` و `AI-HISTORY.md`.
+- کار/ریسک بعدی: فاز ۵ — E2E، Capacitor + FCM؛ APNs فقط با Mac و حساب اپل.
+
 ## 2026-07-20 — ایجاد پایه‌ی مستندات پروژه
 
 - فاز: پیش‌فاز

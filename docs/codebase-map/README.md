@@ -4,7 +4,7 @@
 
 ## وضعیت فعلی
 
-فاز ۰ و ۱ (Profile محلی و جریان کامل Task)، فاز ۲ (Habit، Daily Journal و Calendar History) و فاز ۳ (Goal با عکس و Task تکرارشونده) تکمیل شده‌اند؛ از فاز ۴ مرور هفتگی آماده است و PWA/اعلان باقی مانده. مسیرها و مسئولیت فایل‌های موجود در `CURRENT-STRUCTURE.md` ثبت می‌شوند؛ `PLANNED-STRUCTURE.md` ساختار هدف و ماژول‌های هنوز ایجادنشده را توضیح می‌دهد.
+فاز ۰ تا ۴ تکمیل شده‌اند: Profile، Task، Habit، Journal، Calendar، Goal، Weekly Report، PWA و یادآور Web Push. فاز بعدی تثبیت و APK با Capacitor/FCM است. مسیرها و مسئولیت فایل‌های موجود در `CURRENT-STRUCTURE.md` ثبت می‌شوند؛ `PLANNED-STRUCTURE.md` ساختار هدف و تفاوت‌های باقی‌مانده را توضیح می‌دهد.
 
 ## قواعد نگه‌داری
 
