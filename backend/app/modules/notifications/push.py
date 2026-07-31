@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 from uuid import UUID
 
 import httpx
@@ -191,8 +191,8 @@ class FcmSender:
 
     def _access_token(self) -> str:
         assert self._credentials is not None
-        self._credentials.refresh(Request())
-        token = self._credentials.token
+        self._credentials.refresh(Request())  # type: ignore[no-untyped-call]
+        token = cast(str | None, self._credentials.token)
         if not token:
             raise RuntimeError("FCM credentials refreshed without an access token.")
         return token
@@ -201,9 +201,15 @@ class FcmSender:
     def _load_credentials(raw: str) -> service_account.Credentials:
         if raw.startswith("{"):
             info = json.loads(raw)
-            return service_account.Credentials.from_service_account_info(info, scopes=FCM_SCOPES)
+            credentials = service_account.Credentials.from_service_account_info(  # type: ignore[no-untyped-call]
+                info, scopes=FCM_SCOPES
+            )
+            return cast(service_account.Credentials, credentials)
         path = Path(raw)
-        return service_account.Credentials.from_service_account_file(path, scopes=FCM_SCOPES)
+        credentials = service_account.Credentials.from_service_account_file(  # type: ignore[no-untyped-call]
+            path, scopes=FCM_SCOPES
+        )
+        return cast(service_account.Credentials, credentials)
 
     @staticmethod
     def _is_unregistered(response: httpx.Response) -> bool:

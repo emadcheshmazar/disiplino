@@ -20,7 +20,7 @@ from app.modules.identity.schemas import (
     RefreshResponse,
     RegisterRequest,
 )
-from app.modules.identity.service import AuthService
+from app.modules.identity.service import AuthService, AuthSessionResult
 
 router = APIRouter()
 
@@ -42,7 +42,7 @@ def auth_error_to_http_exception(error: AuthError) -> HTTPException:
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error))
 
 
-def tokens_response(result) -> AuthTokensResponse:
+def tokens_response(result: AuthSessionResult) -> AuthTokensResponse:
     return AuthTokensResponse(
         access_token=result.access_token,
         refresh_token=result.refresh_token,

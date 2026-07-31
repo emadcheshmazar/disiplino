@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -50,6 +50,20 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @model_validator(mode="after")
+    def reject_unsafe_production_secrets(self) -> "Settings":
+        if self.environment != "production":
+            return self
+        if (
+            len(self.jwt_secret) < 32
+            or self.jwt_secret == "dev-only-change-me-to-a-long-random-secret"
+            or self.jwt_secret.startswith("CHANGE_ME")
+        ):
+            raise ValueError(
+                "JWT_SECRET must be a unique production secret with at least 32 characters."
+            )
+        return self
 
 
 @lru_cache

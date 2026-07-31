@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Disiplino backup every day
+
+[Timer]
+OnCalendar=*-*-* 03:10:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=disiplino-backup.service
+
+[Install]
+WantedBy=timers.target

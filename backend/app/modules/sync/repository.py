@@ -18,7 +18,10 @@ class SyncSnapshotRepository:
         self._session = session
 
     async def get_profile(self, profile_id: UUID) -> Profile | None:
-        return await self._session.scalar(select(Profile).where(Profile.id == profile_id))
+        profile: Profile | None = await self._session.scalar(
+            select(Profile).where(Profile.id == profile_id)
+        )
+        return profile
 
     async def list_tasks(self, profile_id: UUID) -> list[Task]:
         statement = (
@@ -98,9 +101,10 @@ class SyncSnapshotRepository:
         return list((await self._session.scalars(statement)).all())
 
     async def get_notification_settings(self, profile_id: UUID) -> NotificationSettings | None:
-        return await self._session.scalar(
+        notification_settings: NotificationSettings | None = await self._session.scalar(
             select(NotificationSettings).where(NotificationSettings.profile_id == profile_id)
         )
+        return notification_settings
 
     async def list_reminder_rules(self, profile_id: UUID) -> list[ReminderRule]:
         statement = (
