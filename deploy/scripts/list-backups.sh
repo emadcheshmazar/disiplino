@@ -19,7 +19,7 @@ for snapshot_dir in "$snapshots_dir"/disiplino-*; do
   printf '%s: ' "$(basename "$snapshot_dir")"
   if (
     cd "$snapshot_dir"
-    sha256sum -c -s SHA256SUMS
+    sha256sum -c SHA256SUMS >/dev/null 2>&1
   ); then
     printf 'checksum-ok\n'
   else
