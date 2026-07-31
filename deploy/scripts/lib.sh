@@ -21,7 +21,7 @@ require_production_env() {
     exit 1
   fi
 
-  if grep -q 'CHANGE_ME' "$ENV_FILE"; then
+  if grep -Eq '^[A-Za-z_][A-Za-z0-9_]*=.*CHANGE_ME' "$ENV_FILE"; then
     printf 'Production environment still contains CHANGE_ME placeholders.\n' >&2
     exit 1
   fi
