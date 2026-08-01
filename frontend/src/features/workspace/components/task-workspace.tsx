@@ -483,7 +483,7 @@ export function TaskWorkspace({
     {isCalendar ? <CalendarHistory onError={notifyTaskLoadError} />
       : isHabits ? <HabitsPage day={today} onError={notifyHabitError} />
       : isGoals ? <GoalsSection tasks={todayTasks} habits={habits} onError={notifyGoalError} onNotice={notify} />
-      : isProfile ? <ProfilePage profile={currentProfile} onProfileChange={setCurrentProfile} onNotice={notify} onError={notifyError} backlogRevision={backlogRevision} onConvertBacklogItem={(item) => { setSelectedTask(undefined); setIsNewDetailsOpen(false); setBacklogItem(item); }} onLoggedOut={onLoggedOut} />
+      : isProfile ? <ProfilePage profile={currentProfile} onProfileChange={setCurrentProfile} onNotice={notify} onError={notifyError} backlogRevision={backlogRevision} onConvertBacklogItem={(item) => { setSelectedTask(undefined); setIsNewDetailsOpen(false); setBacklogItem(item); }} onLoggedOut={onLoggedOut} onRefetched={refreshWorkspace} />
       : <TodayPage day={today} isLoading={isLoading} tasks={todayTasks} onError={notifyHabitError} onJournalError={notifyJournalError} onNotice={notify}>
         <TaskGroups tasks={todayTasks} isBusy={isMutating} onComplete={handleComplete} onUncheck={handleUncheck} onDetails={setSelectedTask} onArchive={handleArchive} onDelete={handleDelete} />
       </TodayPage>}

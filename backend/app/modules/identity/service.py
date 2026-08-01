@@ -120,8 +120,9 @@ class AuthService:
         profile = await self._profiles.get_by_user_id(user.id)
         if profile is None:
             raise InvalidCredentialsError
+        # Issue a new session token without invalidating other devices/logins.
         issued = issue_profile_token()
-        profile = await self._profiles.rotate_token(profile, token_hash=issued.hash_value)
+        profile = await self._profiles.add_access_token(profile, token_hash=issued.hash_value)
         return self._tokens(user=user, profile=profile, profile_token=issued.raw_value)
 
     async def refresh(self, *, refresh_token: str) -> RefreshResult:

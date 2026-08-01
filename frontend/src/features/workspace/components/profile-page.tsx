@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 import { updateCurrentProfile } from "@/features/identity/api/profile-client";
-import { AuthPanel } from "@/features/identity/components/auth-panel";
+import { LogoutButton } from "@/features/identity/components/auth-panel";
 import { loadProfileToken } from "@/features/identity/lib/profile-storage";
 import type { Profile, Task } from "@/features/identity/types";
 import {
@@ -19,6 +19,8 @@ import {
   type ThemePreference,
   useAppPreferences,
 } from "@/features/preferences/preferences-provider";
+import { useSyncStatus } from "@/features/storage/lib/use-sync-status";
+import { getSyncStatus } from "@/features/storage/sync-engine";
 
 interface ProfilePageProps {
   profile: Profile;
@@ -29,6 +31,8 @@ interface ProfilePageProps {
   /** Bumped by the workspace after a backlog item became a task. */
   backlogRevision: number;
   onLoggedOut?: () => void;
+  /** Reload workspace lists after a server pull. */
+  onRefetched?: () => void | Promise<void>;
 }
 
 type ProfilePanel = "settings" | "notifications" | "archive" | "backlog";
@@ -177,6 +181,66 @@ function BacklogPanel({ revision, onConvert, onNotice, onError }: Readonly<Backl
   );
 }
 
+function SyncRefreshPanel({
+  onNotice,
+  onError,
+  onRefetched,
+}: Readonly<{
+  onNotice: (message: string) => void;
+  onError: (message: string) => void;
+  onRefetched?: () => void | Promise<void>;
+}>) {
+  const { t, locale } = useAppPreferences();
+  const { isSyncing, lastSyncedAt, lastError, runSync } = useSyncStatus();
+
+  async function handleRefresh() {
+    try {
+      await runSync();
+      const status = await getSyncStatus();
+      await onRefetched?.();
+      if (status.lastError) {
+        onError(t("syncFailed"));
+        return;
+      }
+      onNotice(t("syncDone"));
+    } catch {
+      onError(t("syncFailed"));
+    }
+  }
+
+  const lastSyncedLabel = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleString(locale === "fa" ? "fa-IR" : "en-US", {
+        dateStyle: "short",
+        timeStyle: "short",
+      })
+    : null;
+
+  return (
+    <section className="sync-refresh-panel" aria-label={t("syncTitle")}>
+      <h3>{t("syncTitle")}</h3>
+      <p className="identity-form__hint">{t("syncDescription")}</p>
+      {lastSyncedLabel ? (
+        <p className="identity-form__hint">
+          {t("lastSynced").replace("{time}", lastSyncedLabel)}
+        </p>
+      ) : null}
+      {lastError ? (
+        <p className="identity-form__error" role="alert">
+          {lastError}
+        </p>
+      ) : null}
+      <button
+        className="primary-button primary-button--compact"
+        type="button"
+        disabled={isSyncing}
+        onClick={() => void handleRefresh()}
+      >
+        {isSyncing ? t("syncing") : t("syncNow")}
+      </button>
+    </section>
+  );
+}
+
 export function ProfilePage({
   profile,
   onProfileChange,
@@ -185,6 +249,7 @@ export function ProfilePage({
   onConvertBacklogItem,
   backlogRevision,
   onLoggedOut,
+  onRefetched,
 }: Readonly<ProfilePageProps>) {
   const { locale, setLocale, setTheme, t, theme } = useAppPreferences();
   const [displayName, setDisplayName] = useState(profile.display_name);
@@ -256,13 +321,22 @@ export function ProfilePage({
                   ))}
                 </div>
               </section>
-              <AuthPanel
-                profile={profile}
-                onProfileChange={onProfileChange}
+              <SyncRefreshPanel
                 onNotice={onNotice}
                 onError={onError}
-                onLoggedOut={onLoggedOut}
+                onRefetched={onRefetched}
               />
+              <section aria-label={t("accountSection")}>
+                <h3>{t("accountSection")}</h3>
+                <p className="identity-form__hint">{t("accountLogoutHint")}</p>
+                {onLoggedOut ? (
+                  <LogoutButton
+                    onLoggedOut={onLoggedOut}
+                    onNotice={onNotice}
+                    onError={onError}
+                  />
+                ) : null}
+              </section>
             </div>
           ) : null}
         </section>

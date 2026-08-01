@@ -38,6 +38,7 @@ class InMemoryUserRepository:
 class InMemoryProfileRepository:
     def __init__(self) -> None:
         self._by_token_hash: dict[str, Profile] = {}
+        self._profiles: dict = {}
 
     async def create(self, *, display_name: str, token_hash: str, user_id=None) -> Profile:
         now = datetime.now(UTC)
@@ -49,6 +50,7 @@ class InMemoryProfileRepository:
             created_at=now,
             updated_at=now,
         )
+        self._profiles[profile.id] = profile
         self._by_token_hash[token_hash] = profile
         return profile
 
@@ -56,13 +58,10 @@ class InMemoryProfileRepository:
         return self._by_token_hash.get(token_hash)
 
     async def get_by_id(self, profile_id):
-        for profile in self._by_token_hash.values():
-            if profile.id == profile_id:
-                return profile
-        return None
+        return self._profiles.get(profile_id)
 
     async def get_by_user_id(self, user_id):
-        for profile in self._by_token_hash.values():
+        for profile in self._profiles.values():
             if profile.user_id == user_id:
                 return profile
         return None
@@ -78,9 +77,13 @@ class InMemoryProfileRepository:
         return profile
 
     async def rotate_token(self, profile: Profile, *, token_hash: str) -> Profile:
-        del self._by_token_hash[profile.token_hash]
+        # Keep prior session hashes valid; only move the primary pointer.
         profile.token_hash = token_hash
         profile.updated_at = datetime.now(UTC)
+        self._by_token_hash[token_hash] = profile
+        return profile
+
+    async def add_access_token(self, profile: Profile, *, token_hash: str) -> Profile:
         self._by_token_hash[token_hash] = profile
         return profile
 
@@ -162,6 +165,50 @@ async def test_register_attaches_anonymous_profile_token() -> None:
             assert body["profile_token"] == token
             assert hash_profile_token(token) in profiles._by_token_hash
             assert profiles._by_token_hash[hash_profile_token(token)].user_id is not None
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_login_keeps_previous_session_token_valid() -> None:
+    profiles = InMemoryProfileRepository()
+    users = InMemoryUserRepository()
+    auth_service = AuthService(users=users, profiles=profiles)
+    app.dependency_overrides[get_auth_service] = lambda: auth_service
+    app.dependency_overrides[get_profile_service] = lambda: ProfileService(profiles)
+
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            register = await client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "multi@example.com",
+                    "password": "secret-pass",
+                    "display_name": "Multi",
+                },
+            )
+            first_token = register.json()["profile_token"]
+
+            login = await client.post(
+                "/api/v1/auth/login",
+                json={"email": "multi@example.com", "password": "secret-pass"},
+            )
+            second_token = login.json()["profile_token"]
+            assert second_token != first_token
+
+            first_me = await client.get(
+                "/api/v1/profiles/me",
+                headers={PROFILE_TOKEN_HEADER: first_token},
+            )
+            second_me = await client.get(
+                "/api/v1/profiles/me",
+                headers={PROFILE_TOKEN_HEADER: second_token},
+            )
+            assert first_me.status_code == 200
+            assert second_me.status_code == 200
+            assert first_me.json()["id"] == second_me.json()["id"]
     finally:
         app.dependency_overrides.clear()
 

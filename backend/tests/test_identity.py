@@ -59,6 +59,10 @@ class InMemoryProfileRepository:
         self._profiles_by_token_hash[token_hash] = profile
         return profile
 
+    async def add_access_token(self, profile: Profile, *, token_hash: str) -> Profile:
+        self._profiles_by_token_hash[token_hash] = profile
+        return profile
+
     async def get_by_token_hash(self, token_hash: str) -> Profile | None:
         return self._profiles_by_token_hash.get(token_hash)
 

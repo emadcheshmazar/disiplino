@@ -3,8 +3,8 @@
 from typing import Protocol, cast
 from uuid import UUID
 
-from app.modules.identity.models import Profile, User
-from sqlalchemy import select
+from app.modules.identity.models import Profile, ProfileAccessToken, User
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -25,6 +25,8 @@ class ProfileRepository(Protocol):
 
     async def rotate_token(self, profile: Profile, *, token_hash: str) -> Profile: ...
 
+    async def add_access_token(self, profile: Profile, *, token_hash: str) -> Profile: ...
+
 
 class UserRepository(Protocol):
     async def create(self, *, email: str, password_hash: str) -> User: ...
@@ -44,11 +46,26 @@ class SQLAlchemyProfileRepository:
         profile = Profile(display_name=display_name, token_hash=token_hash, user_id=user_id)
         self._session.add(profile)
         await self._session.flush()
+        self._session.add(ProfileAccessToken(profile_id=profile.id, token_hash=token_hash))
+        await self._session.flush()
         await self._session.refresh(profile)
         return profile
 
     async def get_by_token_hash(self, token_hash: str) -> Profile | None:
-        statement = select(Profile).where(Profile.token_hash == token_hash)
+        statement = (
+            select(Profile)
+            .outerjoin(
+                ProfileAccessToken,
+                ProfileAccessToken.profile_id == Profile.id,
+            )
+            .where(
+                or_(
+                    Profile.token_hash == token_hash,
+                    ProfileAccessToken.token_hash == token_hash,
+                )
+            )
+            .limit(1)
+        )
         return cast(Profile | None, await self._session.scalar(statement))
 
     async def get_by_id(self, profile_id: UUID) -> Profile | None:
@@ -74,7 +91,14 @@ class SQLAlchemyProfileRepository:
     async def rotate_token(self, profile: Profile, *, token_hash: str) -> Profile:
         profile.token_hash = token_hash
         await self._session.flush()
+        self._session.add(ProfileAccessToken(profile_id=profile.id, token_hash=token_hash))
+        await self._session.flush()
         await self._session.refresh(profile)
+        return profile
+
+    async def add_access_token(self, profile: Profile, *, token_hash: str) -> Profile:
+        self._session.add(ProfileAccessToken(profile_id=profile.id, token_hash=token_hash))
+        await self._session.flush()
         return profile
 
 
