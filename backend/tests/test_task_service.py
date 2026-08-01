@@ -32,7 +32,8 @@ class InMemoryTaskRepository:
 
     async def create_task(self, task: Task) -> Task:
         now = datetime.now(UTC)
-        task.id = uuid4()
+        if task.id is None:
+            task.id = uuid4()
         task.created_at = now
         task.updated_at = now
         self.tasks[task.id] = task
@@ -45,7 +46,8 @@ class InMemoryTaskRepository:
         return record
 
     async def create_occurrence(self, occurrence: TaskOccurrence) -> TaskOccurrence:
-        occurrence.id = uuid4()
+        if occurrence.id is None:
+            occurrence.id = uuid4()
         occurrence.created_at = datetime.now(UTC)
         self.occurrences.append(occurrence)
         return occurrence
@@ -53,6 +55,14 @@ class InMemoryTaskRepository:
     async def get_task(self, *, profile_id: UUID, task_id: UUID) -> Task | None:
         task = self.tasks.get(task_id)
         if task is None or task.profile_id != profile_id or task.status == TaskStatus.DELETED:
+            return None
+        return task
+
+    async def get_task_including_deleted(
+        self, *, profile_id: UUID, task_id: UUID
+    ) -> Task | None:
+        task = self.tasks.get(task_id)
+        if task is None or task.profile_id != profile_id:
             return None
         return task
 
@@ -264,7 +274,8 @@ class InMemoryTaskRepository:
             ]
 
     async def create_subtask(self, subtask: Subtask) -> Subtask:
-        subtask.id = uuid4()
+        if subtask.id is None:
+            subtask.id = uuid4()
         self.tasks[subtask.task_id].subtasks.append(subtask)
         return subtask
 
@@ -637,3 +648,27 @@ def test_task_create_payload_requires_a_day_only_for_today_placement() -> None:
 
     payload = CreateTaskRequest(title="صندوق", placement="inbox")
     assert payload.priority == TaskPriority.NORMAL
+
+
+@pytest.mark.asyncio
+async def test_create_keeps_client_occurrence_and_subtask_ids() -> None:
+    repo = InMemoryTaskRepository()
+    service = TaskService(repo)
+    profile_id = uuid4()
+    task_id = uuid4()
+    occurrence_id = uuid4()
+    subtask_id = uuid4()
+
+    task = await service.create(
+        profile_id=profile_id,
+        title="پایدار",
+        priority=TaskPriority.NORMAL,
+        day=date(2026, 8, 1),
+        client_id=task_id,
+        occurrence_id=occurrence_id,
+        subtasks=[(subtask_id, "زیرکار")],
+    )
+
+    assert task.id == task_id
+    assert repo.occurrences[0].id == occurrence_id
+    assert task.subtasks[0].id == subtask_id

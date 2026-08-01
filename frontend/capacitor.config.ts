@@ -8,6 +8,11 @@ const config: CapacitorConfig = {
     androidScheme: "https",
   },
   plugins: {
+    // Native HTTP bypasses WebView CORS so the APK can call disciplino.ir
+    // even before Capacitor origins are added to server CORS.
+    CapacitorHttp: {
+      enabled: true,
+    },
     PushNotifications: {
       presentationOptions: ["badge", "sound", "alert"],
     },

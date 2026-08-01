@@ -22,6 +22,11 @@ LabelTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=
 HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
 
+class NestedSubtaskRequest(BaseModel):
+    id: UUID | None = None
+    title: TaskTitle
+
+
 class CreateTaskRequest(BaseModel):
     id: UUID | None = None
     title: TaskTitle
@@ -30,7 +35,10 @@ class CreateTaskRequest(BaseModel):
     priority: TaskPriority = TaskPriority.NORMAL
     description: TaskDescription | None = None
     label_ids: list[UUID] = Field(default_factory=list)
-    subtasks: list[TaskTitle] = Field(default_factory=list)
+    #: Plain titles or `{id, title}` so clients can keep stable subtask UUIDs.
+    subtasks: list[TaskTitle | NestedSubtaskRequest] = Field(default_factory=list)
+    #: Stable id for the initial today occurrence (local-first / migrate).
+    occurrence_id: UUID | None = None
     recurrence_schedule: RecurrenceSchedule | None = None
     recurrence_weekdays: list[int] = Field(default_factory=list)
     due_time: time | None = None
@@ -52,7 +60,18 @@ class CreateTaskRequest(BaseModel):
             raise ValueError("A daily recurring task cannot have selected weekdays.")
         if self.recurrence_schedule is not None and self.subtasks:
             raise ValueError("Recurring tasks cannot have shared subtasks.")
+        if self.occurrence_id is not None and self.placement != "today":
+            raise ValueError("occurrence_id is only valid for today placement.")
         return self
+
+    def normalized_subtasks(self) -> list[tuple[UUID | None, str]]:
+        rows: list[tuple[UUID | None, str]] = []
+        for item in self.subtasks:
+            if isinstance(item, NestedSubtaskRequest):
+                rows.append((item.id, item.title))
+            else:
+                rows.append((None, item))
+        return rows
 
 
 class TaskDayRequest(BaseModel):

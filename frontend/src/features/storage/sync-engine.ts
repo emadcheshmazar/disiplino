@@ -4,6 +4,10 @@ import {
   ProfileApiError,
   sendRequest,
 } from "@/features/identity/api/profile-client";
+import {
+  isLocalProfileToken,
+  isOnlineAccountSync,
+} from "@/features/identity/lib/account-mode";
 import type { Profile } from "@/features/identity/types";
 import { getDomainDb } from "@/features/storage/db";
 import {
@@ -290,13 +294,33 @@ export async function applySnapshot(snapshot: SyncSnapshot): Promise<void> {
           await db.tasks.put(task);
         }
       }
+      const snapshotTaskIds = new Set(snapshot.tasks.map((task) => task.id));
+      const snapshotOccIds = new Set(
+        (snapshot.task_occurrences ?? []).map((row) => row.id),
+      );
       for (const occurrence of snapshot.task_occurrences ?? []) {
         await db.taskOccurrences.put(occurrence);
       }
+      // Drop local-only occurrence twins after server assign/migrate.
+      for (const local of await db.taskOccurrences.toArray()) {
+        if (snapshotTaskIds.has(local.task_id) && !snapshotOccIds.has(local.id)) {
+          await db.taskOccurrences.delete(local.id);
+        }
+      }
+
+      const snapshotSubtaskIds = new Set(
+        (snapshot.subtasks ?? []).map((row) => row.id),
+      );
       for (const subtask of snapshot.subtasks ?? []) {
         if (subtask.deleted_at) await db.subtasks.delete(subtask.id);
         else await db.subtasks.put(subtask);
       }
+      for (const local of await db.subtasks.toArray()) {
+        if (snapshotTaskIds.has(local.task_id) && !snapshotSubtaskIds.has(local.id)) {
+          await db.subtasks.delete(local.id);
+        }
+      }
+
       for (const label of snapshot.labels ?? []) {
         if (label.deleted_at) await db.labels.delete(label.id);
         else await db.labels.put(label);
@@ -305,21 +329,39 @@ export async function applySnapshot(snapshot: SyncSnapshot): Promise<void> {
       for (const link of snapshot.task_labels ?? []) {
         await db.taskLabels.put({ taskId: link.task_id, labelId: link.label_id });
       }
+      const snapshotHabitIds = new Set(snapshot.habits.map((habit) => habit.id));
       for (const habit of snapshot.habits ?? []) {
         if (habit.deleted_at) await db.habits.delete(habit.id);
         else await db.habits.put(habit);
       }
+      const snapshotLogIds = new Set(
+        (snapshot.habit_logs ?? []).map((row) => row.id),
+      );
       for (const log of snapshot.habit_logs ?? []) {
         if (log.deleted_at) await db.habitLogs.delete(log.id);
         else await db.habitLogs.put(log);
       }
+      for (const local of await db.habitLogs.toArray()) {
+        if (snapshotHabitIds.has(local.habit_id) && !snapshotLogIds.has(local.id)) {
+          await db.habitLogs.delete(local.id);
+        }
+      }
+      const snapshotGoalIds = new Set(snapshot.goals.map((goal) => goal.id));
       for (const goal of snapshot.goals ?? []) {
         if (goal.deleted_at) await db.goals.delete(goal.id);
         else await db.goals.put(goal);
       }
+      const snapshotActionIds = new Set(
+        (snapshot.goal_actions ?? []).map((row) => row.id),
+      );
       for (const action of snapshot.goal_actions ?? []) {
         if (action.deleted_at) await db.goalActions.delete(action.id);
         else await db.goalActions.put(action);
+      }
+      for (const local of await db.goalActions.toArray()) {
+        if (snapshotGoalIds.has(local.goal_id) && !snapshotActionIds.has(local.id)) {
+          await db.goalActions.delete(local.id);
+        }
       }
       for (const entry of snapshot.daily_entries ?? []) {
         if (entry.deleted_at) await db.dailyEntries.delete(entry.id);
@@ -332,9 +374,17 @@ export async function applySnapshot(snapshot: SyncSnapshot): Promise<void> {
       if (snapshot.notification_settings) {
         await db.notificationSettings.put(snapshot.notification_settings);
       }
+      const snapshotRuleIds = new Set(
+        (snapshot.reminder_rules ?? []).map((row) => row.id),
+      );
       for (const rule of snapshot.reminder_rules ?? []) {
         if (rule.deleted_at) await db.reminderRules.delete(rule.id);
         else await db.reminderRules.put(rule);
+      }
+      for (const local of await db.reminderRules.toArray()) {
+        if (!snapshotRuleIds.has(local.id)) {
+          await db.reminderRules.delete(local.id);
+        }
       }
     },
   );
@@ -402,6 +452,7 @@ export async function pushOutbox(token: string): Promise<void> {
 
 export async function syncNow(token: string): Promise<void> {
   if (syncing) return;
+  if (isLocalProfileToken(token) || !isOnlineAccountSync()) return;
   syncing = true;
   lastError = null;
   await emitStatus();
@@ -419,8 +470,28 @@ export async function syncNow(token: string): Promise<void> {
   }
 }
 
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Debounced push+pull used after online mutations (no manual sync button). */
+export function scheduleOnlineSync(getToken: () => string | null): void {
+  if (!isOnlineAccountSync()) return;
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    const token = getToken();
+    if (token && !isLocalProfileToken(token)) {
+      void syncNow(token).catch(() => undefined);
+    }
+  }, 350);
+}
+
 export async function bootstrapLocalData(token: string, profile: Profile): Promise<void> {
   await setActiveProfile(profile);
+  if (isLocalProfileToken(token) || !isOnlineAccountSync()) {
+    await markHydrated();
+    await emitStatus();
+    return;
+  }
   try {
     if (await isLocalEmpty()) {
       await pullSnapshot(token);
@@ -439,7 +510,10 @@ export function wireOnlineSync(getToken: () => string | null): void {
   if (typeof window === "undefined" || onlineWired) return;
   onlineWired = true;
   window.addEventListener("online", () => {
+    if (!isOnlineAccountSync()) return;
     const token = getToken();
-    if (token) void syncNow(token).catch(() => undefined);
+    if (token && !isLocalProfileToken(token)) {
+      void syncNow(token).catch(() => undefined);
+    }
   });
 }

@@ -16,6 +16,20 @@
 - کار/ریسک بعدی:
 ```
 
+## 2026-07-31 — pipeline مشترک PWA، APK و Chrome Extension
+
+- فاز: ۵
+- درخواست/هدف: ساخت خروجی‌های PWA، APK و Chrome Extension از پروژهٔ موجود.
+- تغییر انجام‌شده:
+  - build عادی Next اکنون `prepare-pwa.mjs` را اجرا می‌کند؛ script همهٔ chunkهای runtime را از `out/` پیدا می‌کند، hash محتوایی cache را می‌سازد و فهرست precache را به Service Worker تزریق می‌کند.
+  - مسیر APK با `build:apk:debug` و `build:apk:release` اضافه شد؛ build release امضا را فقط از متغیرهای محیط می‌خواند. آیکن‌های launcher/adaptive و splash پیش‌فرض Capacitor با برند دیسیپلینو جایگزین شدند.
+  - افزونهٔ Chrome Manifest V3 روی همان static export ساخته شد. build، scriptهای inline مربوط به React Flight را externalize می‌کند تا CSP سخت‌گیرانهٔ افزونه حفظ شود، host permission را به origin همان API محدود می‌کند و هم پوشهٔ unpacked و هم ZIP فروشگاهی می‌سازد.
+  - Next.js و eslint-config-next از 16.2.10 به آخرین patch شاخهٔ فعلی، 16.2.12، ارتقا یافتند.
+- تصمیم‌ها و دلیل: هر سه کلاینت یک UI، domain و IndexedDB مشترک دارند؛ wrapper لینک‌محور برای افزونه ساخته نشد. secret امضای Android و artifactهای `dist/` وارد Git نمی‌شوند.
+- اعتبارسنجی: lint، Vitest و static build پاس شدند؛ PWA بدون marker حل‌نشده و با ۲۱ asset تولیدشده ساخته شد؛ Manifest V3 توسط Chrome parse شد، host permission و نبود inline script بررسی شد و ZIP تولید شد. `npm audit --omit=dev` هنوز سه هشدار build-time برای PostCSS/Sharp توکار Next نشان می‌دهد و fix سازگار upstream ندارد؛ این node_modules وارد image نهایی nginx یا ZIP افزونه نمی‌شود. build APK روی این ماشین عمداً با پیام روشن متوقف شد چون فقط Java 8 نصب است و JDK 21 لازم دارد.
+- مستندات به‌روزشده: README ریشه و frontend، `RELEASE-APK.md`، `ARCHITECTURE.md`، `PROJECT-STATE.md`، `codebase-map/CURRENT-STRUCTURE.md` و `AI-HISTORY.md`.
+- کار/ریسک بعدی: نصب JDK 21 + Android SDK 36 و تست APK روی گوشی؛ سپس smoke test افزونه به‌صورت unpacked و آماده‌سازی listingهای فروشگاهی.
+
 ## 2026-07-26 — بازنویسی RELEASE-APK مسیر ایران
 
 - فاز: ۵

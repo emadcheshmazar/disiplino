@@ -1,3 +1,5 @@
+import { isOnlineAccountSync } from "@/features/identity/lib/account-mode";
+import { loadProfileToken } from "@/features/identity/lib/profile-storage";
 import { getDomainDb } from "@/features/storage/db";
 import type { OutboxMethod, OutboxRecord } from "@/features/storage/types";
 
@@ -10,7 +12,14 @@ export interface EnqueueOutboxInput {
   entityId: string;
 }
 
+/**
+ * Queue a server mutation only for signed-in (online) accounts.
+ * Local-only sessions never enqueue and never sync.
+ */
 export async function enqueueOutbox(input: EnqueueOutboxInput): Promise<number> {
+  if (!isOnlineAccountSync()) {
+    return -1;
+  }
   const db = getDomainDb();
   const id = await db.outbox.add({
     createdAt: new Date().toISOString(),
@@ -22,6 +31,9 @@ export async function enqueueOutbox(input: EnqueueOutboxInput): Promise<number> 
     entityId: input.entityId,
     lastError: null,
     failedAt: null,
+  });
+  void import("@/features/storage/sync-engine").then(({ scheduleOnlineSync }) => {
+    scheduleOnlineSync(loadProfileToken);
   });
   return id as number;
 }
@@ -46,4 +58,8 @@ export async function markOutboxFailed(id: number, error: string): Promise<void>
 export async function countPendingOutbox(): Promise<number> {
   const pending = await listPendingOutbox();
   return pending.length;
+}
+
+export async function clearOutbox(): Promise<void> {
+  await getDomainDb().outbox.clear();
 }

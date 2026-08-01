@@ -2,9 +2,9 @@
 
 ## وضعیت اکنون
 
-- تاریخ آخرین به‌روزرسانی: ۲۶ ژوئیهٔ ۲۰۲۶
-- فاز فعال: ۵ — local-first، Capacitor/APK، sync و حساب واقعی تکمیل‌شده؛ E2E و انتشار Play باقی است
-- وضعیت: PWA با شل آفلاین، APK Capacitor، Dexie local-first با outbox/sync، ثبت‌نام/ورود JWT، Web Push و پل FCM آماده‌اند
+- تاریخ آخرین به‌روزرسانی: ۳۱ ژوئیهٔ ۲۰۲۶
+- فاز فعال: ۵ — مسیرهای build برای PWA، APK و Chrome Extension تکمیل؛ E2E دستگاه و انتشار فروشگاهی باقی است
+- وضعیت: PWA با precache تولیدشده از build، APK Capacitor با branding و build امضاشده، Chrome Extension Manifest V3، Dexie local-first با outbox/sync، ثبت‌نام/ورود JWT، Web Push و پل FCM آماده‌اند
 - کد: frontend static export + Capacitor Android + Dexie `disiplino-domain`؛ backend sync snapshot، tombstone، FCM sender و `/auth/*`
 - اعتبارسنجی: frontend Vitest (parity دامنه) و build؛ backend Pytest (شامل auth/sync/cors) پاس
 - مرز محصول تثبیت‌شده: Today برای اقدام، Calendar برای History و Backlog در Profile؛ UX در `UX-FOUNDATIONS.md`
@@ -40,10 +40,11 @@
 
 ## شروع بعدی
 
-1. دنبال کردن `docs/RELEASE-APK.md` برای deploy سرور، VAPID/FCM، `build:mobile` و نصب APK روی گوشی.
-2. E2E جریان روزانه، آفلاین read/write، و مسیرهای یادآور.
-3. Adaptive icon / splash / keystore و انتشار Play؛ `google-services.json` بیرون از Git.
-4. iOS بومی (APNs) فقط با Mac و حساب اپل؛ تا آن زمان PWA مسیر آیفون است.
+1. نصب JDK 21 و Android SDK Platform 36 روی ماشین build و اجرای `build:apk:debug` روی گوشی واقعی.
+2. E2E جریان روزانه، آفلاین read/write، و مسیرهای یادآور روی PWA/APK/Extension.
+3. ساخت keystore نهایی و انتشار APK؛ `google-services.json` و secretهای امضا بیرون از Git.
+4. بارگذاری ZIP افزونه در Chrome Web Store و تکمیل metadata و screenshotهای فروشگاه.
+5. iOS بومی (APNs) فقط با Mac و حساب اپل؛ تا آن زمان PWA مسیر آیفون است.
 
 ## معیار کیفیت هر تغییر
 

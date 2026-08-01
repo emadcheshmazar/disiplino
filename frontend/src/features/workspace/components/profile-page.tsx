@@ -19,7 +19,6 @@ import {
   type ThemePreference,
   useAppPreferences,
 } from "@/features/preferences/preferences-provider";
-import { useSyncStatus } from "@/features/storage/lib/use-sync-status";
 
 interface ProfilePageProps {
   profile: Profile;
@@ -178,35 +177,6 @@ function BacklogPanel({ revision, onConvert, onNotice, onError }: Readonly<Backl
   );
 }
 
-function SyncStatusRow() {
-  const { locale } = useAppPreferences();
-  const { pendingCount, lastSyncedAt, isSyncing, lastError, runSync } = useSyncStatus();
-  const lastSyncLabel = lastSyncedAt
-    ? new Date(lastSyncedAt).toLocaleString(locale === "fa" ? "fa-IR" : "en-GB")
-    : locale === "fa"
-      ? "هنوز همگام نشده"
-      : "Not synced yet";
-
-  return (
-    <section className="sync-status" aria-live="polite">
-      <h3>{locale === "fa" ? "همگام‌سازی" : "Sync"}</h3>
-      <p className="identity-form__hint">
-        {isSyncing
-          ? locale === "fa"
-            ? "در حال همگام‌سازی…"
-            : "Syncing…"
-          : locale === "fa"
-            ? `${pendingCount} مورد در صف · آخرین همگام‌سازی: ${lastSyncLabel}`
-            : `${pendingCount} pending · Last sync: ${lastSyncLabel}`}
-      </p>
-      {lastError ? <p className="identity-form__error">{lastError}</p> : null}
-      <button className="secondary-button" type="button" disabled={isSyncing} onClick={() => void runSync()}>
-        {locale === "fa" ? "همگام‌سازی اکنون" : "Sync now"}
-      </button>
-    </section>
-  );
-}
-
 export function ProfilePage({
   profile,
   onProfileChange,
@@ -286,7 +256,6 @@ export function ProfilePage({
                   ))}
                 </div>
               </section>
-              <SyncStatusRow />
               <AuthPanel
                 profile={profile}
                 onProfileChange={onProfileChange}

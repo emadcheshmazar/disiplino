@@ -6,16 +6,22 @@ const DB_VERSION = 1;
 const STORE = "kv";
 const QUEUE_STORE = "action-queue";
 
-/** Bump when the shell asset set changes so activate can drop stale caches. */
-const SHELL_CACHE = "disiplino-shell-v1";
-const PRECACHE_URLS = [
+/*
+ * The PWA build replaces these two markers with a content hash and the
+ * generated Next.js asset list. Keeping the placeholders valid also lets the
+ * development server serve this file directly.
+ */
+const SHELL_CACHE = "disiplino-shell-__DISIPLINO_BUILD__";
+const GENERATED_PRECACHE_URLS = /*__DISIPLINO_PRECACHE__*/ [];
+const PRECACHE_URLS = [...new Set([
   "/",
   "/index.html",
   "/manifest.webmanifest",
   "/icon-192.png",
   "/icon-512.png",
   "/favicon.ico",
-];
+  ...GENERATED_PRECACHE_URLS,
+])];
 
 const COPY = {
   fa: {

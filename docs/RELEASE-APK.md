@@ -40,12 +40,12 @@ Firebase/FCM و Google Play **اختیاری** و در انتهای سند آم�
 | # | مورد | انجام شد؟ |
 | --- | --- | --- |
 | 1 | JDK 21 + Android Studio + SDK | ☐ |
-| 2 | دامنه + HTTPS برای API (دسترس داخل ایران) | ☐ |
-| 3 | `.env` سرور (DB، JWT، CORS؛ بدون FCM اجباری) | ☐ |
-| 4 | `docker compose up --build` و health سبز | ☐ |
-| 5 | تست وب: پروفایل، تسک، یادآور درون‌اپ | ☐ |
-| 6 | `build:mobile` با URL عمومی API | ☐ |
-| 7 | APK **signed release** | ☐ |
+| 2 | دامنه + HTTPS: `https://disciplino.ir` و API `https://disciplino.ir/api/v1` | ☐ |
+| 3 | `.env.production` سرور: CORS شامل `http://localhost,capacitor://localhost` | ☐ |
+| 4 | `docker compose` پروداکشن و health سبز | ☐ |
+| 5 | تست وب روی disciplino.ir | ☐ |
+| 6 | keystore بیرون Git + `npm run create:keystore` | ☐ |
+| 7 | APK **signed release** با `npm run build:apk:release:prod` | ☐ |
 | 8 | نصب روی ۲–۳ گوشی ایرانی بدون VPN | ☐ |
 | 9 | آفلاین: دیدن تسک + تیک + sync بعد از آنلاین | ☐ |
 | 10 | صفحهٔ دانلود روی سایت **یا** انتشار در کافه‌بازار | ☐ |
@@ -164,11 +164,14 @@ npm run cap:open
 ### ۳.۳ تست سریع (debug) — فقط برای خودت
 
 ```powershell
-Set-Location frontend\android
-.\gradlew.bat assembleDebug
+Set-Location frontend
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:NEXT_PUBLIC_API_BASE_URL = "https://api.example.com/api/v1"
+npm run build:apk:debug
 ```
 
-خروجی تقریبی:
+این دستور build وب، sync کپسیتر و Gradle را پشت سر هم اجرا می‌کند. خروجی:
 
 `frontend/android/app/build/outputs/apk/debug/app-debug.apk`
 
@@ -176,16 +179,33 @@ Set-Location frontend\android
 
 ### ۳.۴ APK تمیز برای ارائه (signed release) — این را پخش کن
 
-1. Android Studio → **Build → Generate Signed App Bundle / APK** → **APK**  
-2. ساخت keystore جدید (یک‌بار):
-   - فایل `.jks` را **بیرون Git** نگه دار (`*.jks` و `key.properties` در `.gitignore` هستند)
-   - رمز و alias را در جای امن ذخیره کن؛ گم شدن = آپدیت غیرممکن روی همان امضا
-3. Build Type: **release**  
-4. خروجی تقریبی:
+برای **disciplino.ir** مسیر ساده:
 
-`frontend/android/app/build/outputs/apk/release/app-release.apk`
+```powershell
+Set-Location frontend
+$env:JAVA_HOME = "C:\Program Files\Microsoft\jdk-21.0.12.8-hotspot"  # یا مسیر JDK 21 خودت
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+npm run create:keystore          # یک‌بار؛ خروجی در %USERPROFILE%\secrets\disiplino\
+npm run build:apk:release:prod   # API = https://disciplino.ir/api/v1
+```
 
-5. آیکن ۱۹۲/۵۱۲ برای PWA هست (`frontend/public/icon-*.png`). برای فروشگاه ایرانی، Adaptive Icon و چند اسکرین‌شات فارسی در Android Studio (Image Asset) و پیشخوان بازار آماده کن.
+- فایل‌های `.jks` و `release-signing.env` را **بیرون Git** بکاپ بگیر؛ گم شدن = آپدیت با همان امضا غیرممکن می‌شود.
+- خروجی: `frontend/android/app/build/outputs/apk/release/app-release.apk`
+
+مسیر دستی (اگر خودت keystore داری):
+
+```powershell
+$env:DISIPLINO_KEYSTORE_FILE = "D:\secrets\disiplino-release.jks"
+$env:DISIPLINO_KEYSTORE_PASSWORD = "<store password>"
+$env:DISIPLINO_KEY_ALIAS = "<alias>"
+$env:DISIPLINO_KEY_PASSWORD = "<key password>"
+$env:NEXT_PUBLIC_API_BASE_URL = "https://disciplino.ir/api/v1"
+npm run build:apk:release
+```
+
+آیکن launcher، Adaptive Icon و splash برند دیسیپلینو داخل پروژه آماده‌اند. برای فروشگاه ایرانی هنوز باید چند اسکرین‌شات فارسی در اندازه‌های مورد قبول پنل آماده کنی.
+
+اگر رابط گرافیکی را ترجیح می‌دهی، مسیر Android Studio → **Build → Generate Signed App Bundle / APK** همچنان قابل استفاده است.
 
 ---
 

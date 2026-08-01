@@ -17,6 +17,7 @@ backend/**/*.py[cod]
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+dist/
 frontend/.env.local
 docker-backend-build*.log
 

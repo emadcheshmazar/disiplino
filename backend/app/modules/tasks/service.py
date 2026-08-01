@@ -33,6 +33,8 @@ class TaskService:
         description: str | None = None,
         label_ids: list[UUID] | None = None,
         subtask_titles: list[str] | None = None,
+        subtasks: list[tuple[UUID | None, str]] | None = None,
+        occurrence_id: UUID | None = None,
         recurrence_schedule: RecurrenceSchedule | None = None,
         recurrence_weekdays: list[int] | None = None,
         due_time: time | None = None,
@@ -52,27 +54,27 @@ class TaskService:
             raise TaskTransitionError("A recurring task needs a start day.")
         weekdays = self._validate_recurrence(recurrence_schedule, recurrence_weekdays or [])
         status = TaskStatus.TODAY_OPEN if day is not None else TaskStatus.INBOX
-        task = await self._repository.create_task(
-            Task(
-                **({"id": client_id} if client_id is not None else {}),
-                profile_id=profile_id,
-                kind=TaskKind.RECURRING if is_recurring else TaskKind.ONE_OFF,
-                title=title,
-                description=description,
-                priority=priority,
-                status=status,
-                labels=labels,
-                recurrence_schedule=recurrence_schedule,
-                recurrence_weekdays=weekdays if is_recurring else None,
-                recurrence_start=day if is_recurring else None,
-                due_time=due_time,
-            )
+        task = Task(
+            **({"id": client_id} if client_id is not None else {}),
+            profile_id=profile_id,
+            kind=TaskKind.RECURRING if is_recurring else TaskKind.ONE_OFF,
+            title=title,
+            description=description,
+            priority=priority,
+            status=status,
+            labels=labels,
+            recurrence_schedule=recurrence_schedule,
+            recurrence_weekdays=weekdays if is_recurring else None,
+            recurrence_start=day if is_recurring else None,
+            due_time=due_time,
         )
+        task = await self._repository.create_task(task)
         if day is not None and (
             not is_recurring or is_scheduled_for_day(recurrence_schedule, weekdays, day)
         ):
             await self._repository.create_occurrence(
                 TaskOccurrence(
+                    **({"id": occurrence_id} if occurrence_id is not None else {}),
                     profile_id=profile_id,
                     task_id=task.id,
                     day=day,
@@ -80,9 +82,17 @@ class TaskService:
                     status=TaskDayStatus.OPEN,
                 )
             )
-        for position, subtask_title in enumerate(subtask_titles or []):
+        nested = subtasks
+        if nested is None and subtask_titles is not None:
+            nested = [(None, title) for title in subtask_titles]
+        for position, (subtask_id, subtask_title) in enumerate(nested or []):
             await self._repository.create_subtask(
-                Subtask(task_id=task.id, title=subtask_title, position=position)
+                Subtask(
+                    **({"id": subtask_id} if subtask_id is not None else {}),
+                    task_id=task.id,
+                    title=subtask_title,
+                    position=position,
+                )
             )
         return await self._get_task(profile_id=profile_id, task_id=task.id)
 

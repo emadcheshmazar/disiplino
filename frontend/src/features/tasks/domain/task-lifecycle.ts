@@ -503,6 +503,8 @@ export function createTaskInState(
     recurrenceSchedule?: TaskRecord["recurrence_schedule"];
     recurrenceWeekdays?: number[];
     subtaskTitles?: string[];
+    subtasks?: Array<{ id?: string; title: string }>;
+    occurrenceId?: string;
     id?: string;
   },
 ): TaskRecord {
@@ -538,7 +540,7 @@ export function createTaskInState(
     (!isRecurring || isScheduledForDay(input.recurrenceSchedule, weekdays, input.day))
   ) {
     const occurrence: TaskOccurrenceRecord = {
-      id: newId(),
+      id: input.occurrenceId ?? newId(),
       task_id: task.id,
       profile_id: input.profileId,
       day: input.day,
@@ -550,11 +552,14 @@ export function createTaskInState(
     };
     state.occurrences.set(occurrence.id, occurrence);
   }
-  for (const [position, title] of (input.subtaskTitles ?? []).entries()) {
+  const nested: Array<{ id?: string; title: string }> =
+    input.subtasks ??
+    (input.subtaskTitles ?? []).map((title) => ({ title }));
+  for (const [position, row] of nested.entries()) {
     const subtask: SubtaskRecord = {
-      id: newId(),
+      id: row.id ?? newId(),
       task_id: task.id,
-      title,
+      title: row.title,
       position,
       completed_at: null,
       deleted_at: null,

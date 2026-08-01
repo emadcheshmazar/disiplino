@@ -10,6 +10,11 @@ C:\emad\disiplino\
 │   │   ├── sw.js                      # Service Worker دست‌نویس (push، actions، صف آفلاین)
 │   │   ├── icon-192.png
 │   │   └── icon-512.png
+│   ├── extension/background.js        # action افزونهٔ Chrome Manifest V3
+│   ├── scripts/prepare-pwa.mjs        # تزریق chunkها و hash نسخه به cache شل
+│   ├── scripts/build-mobile.mjs       # static build + Capacitor sync
+│   ├── scripts/build-apk.mjs          # APK debug/release و امضای env-based
+│   ├── scripts/build-extension.mjs    # Manifest V3، CSP transform و ZIP فروشگاه
 │   ├── src/app/layout.tsx             # metadata، manifest، theme-color، زبان فارسی و RTL
 │   ├── src/app/globals.css            # semantic tokenها، نوار پایین، توست، چیپ یادآور و کارت
 │   ├── src/app/page.tsx               # composition صفحه‌ی نخست
@@ -27,8 +32,8 @@ C:\emad\disiplino\
 │   ├── src/features/reports/           # API client مرور هفتگی
 │   ├── src/features/notifications/     # client، SW bridge، push hook، reminder-field و کارت درون‌اپ
 │   ├── src/features/workspace/         # صفحه‌های Today/Habits/Goals/Calendar/Profile، Details و توست
-│   ├── next.config.ts                 # output: "export" برای static/PWA/Capacitor
-│   ├── package.json                    # وابستگی‌ها شامل `jalaali-js`
+│   ├── next.config.ts                 # output: "export" برای PWA/Capacitor/Extension
+│   ├── package.json                    # وابستگی‌ها و فرمان‌های build هر سه کلاینت
 │   ├── Dockerfile                     # image production مستقل frontend
 │   └── package-lock.json              # lockfile وابستگی‌های Node
 ├── backend/                           # FastAPI + Python 3.13

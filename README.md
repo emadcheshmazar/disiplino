@@ -1,6 +1,6 @@
 # Disiplino
 
-Disiplino is a Persian-first, mobile-first app for managing today. The product and technical source of truth live in [docs/README.md](docs/README.md).
+Disiplino is a Persian-first, mobile-first app for managing today. One static Next.js frontend is packaged as a web/PWA build, an Android APK and a Chrome Manifest V3 extension. The product and technical source of truth live in [docs/README.md](docs/README.md).
 
 ## Implemented status
 
@@ -18,6 +18,32 @@ npm run cap:open
 ```
 
 Then assemble a debug/release APK in Android Studio. Add `android/app/google-services.json` for FCM (gitignored) and configure `FCM_PROJECT_ID` / `FCM_SERVICE_ACCOUNT_JSON` on the backend.
+
+The command-line build can produce the APK directly:
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:NEXT_PUBLIC_API_BASE_URL = "https://api.example.com/api/v1"
+npm run build:apk:debug
+```
+
+For a signed release, set the four `DISIPLINO_KEY*` variables documented in [`docs/RELEASE-APK.md`](docs/RELEASE-APK.md), then run `npm run build:apk:release`.
+
+## Chrome extension
+
+```powershell
+Set-Location frontend
+$env:NEXT_PUBLIC_API_BASE_URL = "https://api.example.com/api/v1"
+npm run build:extension
+```
+
+Outputs:
+
+- unpacked extension: `dist/chrome-extension/`
+- Chrome Web Store ZIP: `dist/disiplino-chrome-extension.zip`
+
+For local testing, open `chrome://extensions`, enable Developer mode and choose **Load unpacked**.
 
 ## Run with Docker
 

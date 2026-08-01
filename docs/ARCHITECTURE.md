@@ -26,6 +26,7 @@
 | دادهٔ کلاینت آفلاین | Dexie (`disiplino-domain`) + outbox | منبع حقیقت زمان اجرا روی دستگاه؛ sync با سرور |
 | i18n و theme | catalog محلی frontend + preference دستگاه | پشتیبانی فارسی RTL و انگلیسی LTR بدون ترجمه‌کردن داده‌ی کاربر |
 | APK | Capacitor Android (`webDir: out`) | همان static export داخل WebView؛ FCM برای push نیتیو |
+| Chrome Extension | Manifest V3 روی static export | همان UI و IndexedDB؛ بسته‌بندی CSP-safe و مجوز محدود به origin سرویس API |
 | Redis | خارج از MVP | فقط در صورت نیاز اثبات‌شده به صف اعلان یا job پس‌زمینه |
 
 نسخه‌های دقیق در فاز ۰ پس از بررسی سازگاری انتخاب و در lockfile ثبت می‌شوند.
@@ -34,7 +35,7 @@
 
 ```mermaid
 flowchart LR
-  U["کاربر: وب / PWA / APK"] --> F["Next.js Frontend"]
+  U["کاربر: وب / PWA / APK / Chrome Extension"] --> F["Next.js Frontend"]
   F -->|"HTTPS / REST"| A["FastAPI Backend"]
   A --> P[("PostgreSQL")]
   A --> M[("Media Volume / Object Storage")]
@@ -46,7 +47,7 @@ flowchart LR
 
 `docker compose` در MVP سه سرویس دارد:
 
-- `frontend`: Next.js و PWA
+- `frontend`: Next.js و PWA؛ منبع مشترک APK و Chrome Extension
 - `backend`: FastAPI و منطق محصول
 - `db`: PostgreSQL
 
@@ -185,8 +186,8 @@ API Today یک `AgendaItem` خواندنی برمی‌گرداند تا Task و 
 - mutation روی Calendar ممنوع است؛ History UI باید از نظر فنی read-only باقی بماند.
 - تمام surfaceهای frontend باید RTL-first، mobile-first و دارای target لمسی حداقل `44×44px` باشند؛ `UX-FOUNDATIONS.md` قرارداد UX مرجع است.
 - تاریخ نمایش‌داده‌شده برای کاربر جلالی/فارسی است؛ timezone و day_end_time در `NotificationSettings` نگه داشته می‌شوند و materializer یادآور لنگرها را در همان timezone می‌سازد.
-- PWA با `manifest.webmanifest` و Service Worker دست‌نویس (`public/sw.js`) نصب‌پذیر است: precache شل، navigation fallback، push و صف کنش آفلاین. بک‌اند payload ساختاریافته می‌فرستد و SW متن fa/en را از catalog خودش می‌سازد؛ token، locale و apiBaseUrl از IndexedDB جداگانهٔ `disiplino-sw` خوانده می‌شوند (هرگز با `disiplino-domain` قاطی نشود).
-- Frontend با `output: "export"` ساخته می‌شود و در Docker با nginx سرو می‌گردد؛ Capacitor همان `out/` را در WebView اندروید بسته‌بندی می‌کند (`npm run build:mobile`).
+- PWA با `manifest.webmanifest` و Service Worker دست‌نویس (`public/sw.js`) نصب‌پذیر است: پس از static build، `prepare-pwa.mjs` همهٔ chunkهای runtime را کشف و با hash محتوا داخل SW تزریق می‌کند؛ navigation fallback، push و صف کنش آفلاین نیز در همان SW هستند. بک‌اند payload ساختاریافته می‌فرستد و SW متن fa/en را از catalog خودش می‌سازد؛ token، locale و apiBaseUrl از IndexedDB جداگانهٔ `disiplino-sw` خوانده می‌شوند (هرگز با `disiplino-domain` قاطی نشود).
+- Frontend با `output: "export"` ساخته می‌شود و در Docker با nginx سرو می‌گردد؛ Capacitor همان `out/` را در WebView اندروید بسته‌بندی می‌کند (`npm run build:mobile`). build افزونه نیز همین خروجی را کپی می‌کند، bootstrapهای inline تولیدشده توسط Next را برای CSP افزونه externalize می‌کند و Manifest V3/ZIP می‌سازد.
 - همگام‌سازی: `GET /sync/snapshot` برای pull؛ push از replay outbox روی endpointهای موجود. createها UUID کلاینت و idempotency می‌پذیرند؛ tombstone روی labels/subtasks/goal_actions/habit_logs حذف آفلاین را پایدار می‌کند.
 - Auth: Profile ناشناس با توکن نصب همچنان پایه است؛ `POST /auth/register|login|refresh` حساب ایمیل/پسورد و JWT اختیاری اضافه می‌کند و می‌تواند Profile موجود را بدون migration مخرب وصل کند.
 - Scheduler یادآور درون‌فرایندی در lifespan FastAPI با tick حدود ۶۰ ثانیه اجرا می‌شود (`enable_reminder_scheduler`). Materializer پنجرهٔ ۴۸ساعته را upsert می‌کند و Dispatcher با claim اتمیک ارسال می‌کند. `CompositePushSender` بین Web Push (`pywebpush`/VAPID) و FCM HTTP v1 انتخاب می‌کند. بدون VAPID/FCM اپ بالا می‌آید ولی فقط کارت درون‌اپ کار می‌کند.

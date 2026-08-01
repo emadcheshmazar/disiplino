@@ -3,6 +3,19 @@ apply plugin: 'com.android.application'
 android {
     namespace = "app.disiplino"
     compileSdk = rootProject.ext.compileSdkVersion
+    def releaseKeystoreFile = System.getenv("DISIPLINO_KEYSTORE_FILE")
+
+    signingConfigs {
+        if (releaseKeystoreFile) {
+            release {
+                storeFile file(releaseKeystoreFile)
+                storePassword System.getenv("DISIPLINO_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("DISIPLINO_KEY_ALIAS")
+                keyPassword System.getenv("DISIPLINO_KEY_PASSWORD")
+            }
+        }
+    }
+
     defaultConfig {
         applicationId "app.disiplino"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -20,6 +33,9 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (releaseKeystoreFile) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

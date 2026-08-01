@@ -208,6 +208,12 @@ export async function createTask(
 ): Promise<Task> {
   const profileId = await requireActiveProfileId();
   const id = input.id ?? crypto.randomUUID();
+  const occurrenceId =
+    input.placement === "today" ? crypto.randomUUID() : undefined;
+  const nestedSubtasks = (input.subtasks ?? []).map((title) => ({
+    id: crypto.randomUUID(),
+    title,
+  }));
   const state = await loadState(profileId);
   const day = input.placement === "today" ? (input.day ?? null) : null;
   const task = createTaskInState(state, {
@@ -219,7 +225,8 @@ export async function createTask(
     dueTime: input.due_time,
     recurrenceSchedule: input.recurrence_schedule ?? null,
     recurrenceWeekdays: input.recurrence_weekdays,
-    subtaskTitles: input.subtasks,
+    subtasks: nestedSubtasks,
+    occurrenceId,
     id,
   });
   await persistState(state, [task.id]);
@@ -230,7 +237,12 @@ export async function createTask(
     }
   }
   await syncReminderRules(profileId, "task", task.id, input.reminders);
-  const body = { ...input, id };
+  const body = {
+    ...input,
+    id,
+    occurrence_id: occurrenceId,
+    subtasks: nestedSubtasks,
+  };
   await enqueueOutbox({
     action: "tasks.create",
     path: "/tasks",

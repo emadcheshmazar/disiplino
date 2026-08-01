@@ -5,9 +5,14 @@ import { FormEvent, useEffect, useId, useState } from "react";
 import {
   NETWORK_FAILURE,
   ProfileApiError,
-  bootstrapProfile,
   getCurrentProfile,
 } from "@/features/identity/api/profile-client";
+import {
+  ensureAccountModeLoaded,
+  isLocalProfileToken,
+  isOnlineAccountSync,
+  setAccountMode,
+} from "@/features/identity/lib/account-mode";
 import {
   clearProfileToken,
   ensureProfileTokenLoaded,
@@ -17,6 +22,7 @@ import {
 import type { Profile } from "@/features/identity/types";
 import { clearSwProfileToken } from "@/features/notifications/lib/sw-bridge";
 import { useAppPreferences } from "@/features/preferences/preferences-provider";
+import { createLocalOnlyProfile } from "@/features/storage/lib/local-profile";
 import { getLocalProfile } from "@/features/storage/repositories/profile-repository";
 import {
   bootstrapLocalData,
@@ -48,6 +54,7 @@ export function IdentityExperience() {
   const nameErrorId = useId();
 
   async function restoreProfile() {
+    await ensureAccountModeLoaded();
     await ensureProfileTokenLoaded();
     const token = loadProfileToken();
 
@@ -58,6 +65,21 @@ export function IdentityExperience() {
 
     setScreen({ kind: "checking" });
 
+    // Local-only sessions never call the network.
+    if (isLocalProfileToken(token) || !isOnlineAccountSync()) {
+      const local = await getLocalProfile();
+      if (local) {
+        await bootstrapLocalData(token, local);
+        setScreen({ kind: "ready", profile: local });
+        return;
+      }
+      clearProfileToken();
+      void clearSwProfileToken();
+      await setAccountMode("local");
+      setScreen({ kind: "onboarding", message: null });
+      return;
+    }
+
     try {
       const profile = await getCurrentProfile(token);
       await bootstrapLocalData(token, profile);
@@ -67,6 +89,7 @@ export function IdentityExperience() {
       if (error instanceof ProfileApiError && error.status === 401) {
         clearProfileToken();
         void clearSwProfileToken();
+        await setAccountMode("local");
         setScreen({ kind: "onboarding", message: null });
         return;
       }
@@ -105,7 +128,9 @@ export function IdentityExperience() {
     setScreen({ kind: "onboarding", message: null });
 
     try {
-      const result = await bootstrapProfile(normalizedName);
+      // Anonymous start is fully local — no server profile / outbox.
+      const result = await createLocalOnlyProfile(normalizedName);
+      await setAccountMode("local");
       const wasStored = saveProfileToken(result.token);
 
       if (!wasStored) {
@@ -114,12 +139,11 @@ export function IdentityExperience() {
       }
 
       await bootstrapLocalData(result.token, result.profile);
-      wireOnlineSync(loadProfileToken);
       setScreen({ kind: "ready", profile: result.profile });
-    } catch (error) {
+    } catch {
       setScreen({
         kind: "onboarding",
-        message: error instanceof ProfileApiError && error.status === 422 ? t("nameInvalid") : t("connectionError"),
+        message: t("storageError"),
       });
     } finally {
       setIsSubmitting(false);

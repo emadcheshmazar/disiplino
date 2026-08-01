@@ -77,4 +77,6 @@ export async function clearAuthTokens(): Promise<void> {
   clearProfileToken();
   await removeSecureItem(ACCESS_TOKEN_STORAGE_KEY);
   await removeSecureItem(REFRESH_TOKEN_STORAGE_KEY);
+  const { clearAccountMode } = await import("@/features/identity/lib/account-mode");
+  await clearAccountMode();
 }
