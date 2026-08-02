@@ -2738,6 +2738,122 @@ html[data-theme="dark"] .workspace-bottom-nav {
   line-height: 1.55;
 }
 
+.confirm-backdrop {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  background: rgb(15 23 42 / 46%);
+  padding: 12px;
+  animation: confirm-fade-in 160ms ease;
+}
+
+.confirm-dialog {
+  display: grid;
+  gap: 18px;
+  width: min(100%, 420px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  border: 0;
+  border-radius: 22px 22px var(--radius-lg) var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: 0 -16px 38px rgb(23 25 68 / 22%);
+  padding: 20px;
+  animation: confirm-rise-in 200ms ease;
+}
+
+.confirm-dialog__body {
+  display: grid;
+  gap: 8px;
+}
+
+.confirm-dialog__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.confirm-dialog__description {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.confirm-dialog__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.confirm-dialog__button {
+  width: 100%;
+  margin-top: 0;
+  min-height: 48px;
+}
+
+.confirm-dialog__button--danger {
+  background: var(--color-danger);
+  box-shadow: 0 8px 20px rgb(255 77 79 / 28%);
+}
+
+.confirm-dialog__button--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-danger) 88%, #000);
+}
+
+@keyframes confirm-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes confirm-rise-in {
+  from {
+    opacity: 0.6;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (min-width: 640px) {
+  .confirm-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .confirm-dialog {
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-3);
+    padding: 24px;
+    animation-name: confirm-scale-in;
+  }
+
+  .confirm-dialog__title {
+    font-size: 20px;
+  }
+}
+
+@keyframes confirm-scale-in {
+  from {
+    opacity: 0.6;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

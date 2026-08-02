@@ -39,6 +39,7 @@ import {
 import { bootstrapNotifications } from "@/features/notifications/lib/bootstrap-notifications";
 import { useDueReminders } from "@/features/notifications/lib/use-due-reminders";
 import { useAppPreferences } from "@/features/preferences/preferences-provider";
+import { useConfirmDialog } from "@/features/ui/components/confirm-dialog";
 import { JalaliDatePicker } from "@/features/calendar/components/jalali-date-picker";
 import { formatJalaliDay, formatJalaliShort, todayIsoDay } from "@/features/calendar/lib/jalali";
 import { addDaysIso } from "@/features/storage/lib/date-iso";
@@ -459,6 +460,7 @@ export function TaskWorkspace({
   const [isMutating, setIsMutating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { toasts, showToast, dismissToast } = useToasts();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const dueReminders = useDueReminders();
   const today = useMemo(() => todayIsoDay(), []);
   const dateLabel = useMemo(() => formatJalaliDay(today, locale), [locale, today]);
@@ -515,7 +517,12 @@ export function TaskWorkspace({
     });
   }
   async function handleMoveTomorrow(task: Task) {
-    if (!window.confirm(t("moveToTomorrowConfirm"))) return;
+    const accepted = await confirm({
+      title: t("moveToTomorrow"),
+      description: t("moveToTomorrowConfirm"),
+      confirmLabel: t("moveToTomorrow"),
+    });
+    if (!accepted) return;
     const token = loadProfileToken();
     if (!token) return;
     const tomorrow = addDaysIso(today, 1);
@@ -527,7 +534,12 @@ export function TaskWorkspace({
     });
   }
   async function handlePromoteSubtask(task: Task, subtask: Subtask) {
-    if (!window.confirm(t("promoteSubtaskConfirm"))) return;
+    const accepted = await confirm({
+      title: t("promoteSubtask"),
+      description: t("promoteSubtaskConfirm"),
+      confirmLabel: t("promoteSubtask"),
+    });
+    if (!accepted) return;
     const token = loadProfileToken();
     if (!token) return;
     await runTaskAction(async () => {
@@ -648,5 +660,6 @@ export function TaskWorkspace({
       </div>
     ) : null}
     {openDetails ? <TaskDetailsSheet key={selectedTask?.id ?? backlogItem?.id ?? "new"} task={selectedTask} backlogItem={backlogItem} today={today} labels={labels} isBusy={isMutating} onClose={closeSheet} onSave={saveDetails} onTaskChange={replaceTask} onPromoteSubtask={handlePromoteSubtask} onMoveTomorrow={handleMoveTomorrow} onLabelsChange={async () => { const token = loadProfileToken(); if (token) setLabels(await getLabels(token)); }} onError={notifyError} /> : null}
+    {confirmDialog}
   </main>;
 }
