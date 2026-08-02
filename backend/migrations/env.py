@@ -2,6 +2,7 @@ import asyncio
 from logging.config import fileConfig
 
 import app.modules.daily_journal.models  # noqa: F401
+import app.modules.feedback.models  # noqa: F401
 import app.modules.habits.models  # noqa: F401
 import app.modules.goals.models  # noqa: F401
 import app.modules.identity.models  # noqa: F401

@@ -2,11 +2,11 @@
 
 ## وضعیت اکنون
 
-- تاریخ آخرین به‌روزرسانی: ۳۱ ژوئیهٔ ۲۰۲۶
-- فاز فعال: ۵ — مسیرهای build برای PWA، APK و Chrome Extension تکمیل؛ E2E دستگاه و انتشار فروشگاهی باقی است
-- وضعیت: PWA با precache تولیدشده از build، APK Capacitor با branding و build امضاشده، Chrome Extension Manifest V3، Dexie local-first با outbox/sync، ثبت‌نام/ورود JWT، Web Push و پل FCM آماده‌اند
-- کد: frontend static export + Capacitor Android + Dexie `disiplino-domain`؛ backend sync snapshot، tombstone، FCM sender و `/auth/*`
-- اعتبارسنجی: frontend Vitest (parity دامنه) و build؛ backend Pytest (شامل auth/sync/cors) پاس
+- تاریخ آخرین به‌روزرسانی: ۲ اوت ۲۰۲۶
+- فاز فعال: ۵ — لندینگ مارکتینگ روی دامنه اصلی؛ وب‌اپ روی `app.disciplino.ir`؛ مسیرهای build برای PWA/APK/Extension؛ E2E دستگاه و انتشار فروشگاهی باقی است
+- وضعیت: لندینگ استاتیک با دانلود APK/اکستنشن و فرم درخواست ویژگی؛ PWA با precache، APK Capacitor، Chrome Extension popup، Dexie local-first، auth JWT، Web Push/FCM آماده‌اند
+- کد: `frontend/landing` + frontend static export روی ساب‌دامین اپ؛ backend `feature_requests` عمومی؛ Capacitor Android + Dexie؛ sync/auth موجود
+- اعتبارسنجی: frontend Vitest و build؛ backend Pytest (شامل auth/sync/cors/feature-requests)
 - مرز محصول تثبیت‌شده: Today برای اقدام، Calendar برای History و Backlog در Profile؛ UX در `UX-FOUNDATIONS.md`
 
 ## فازبندی پیشنهادی
@@ -40,10 +40,10 @@
 
 ## شروع بعدی
 
-1. نصب JDK 21 و Android SDK Platform 36 روی ماشین build و اجرای `build:apk:debug` روی گوشی واقعی.
-2. E2E جریان روزانه، آفلاین read/write، و مسیرهای یادآور روی PWA/APK/Extension.
-3. ساخت keystore نهایی و انتشار APK؛ `google-services.json` و secretهای امضا بیرون از Git.
-4. بارگذاری ZIP افزونه در Chrome Web Store و تکمیل metadata و screenshotهای فروشگاه.
+1. DNS و گواهی TLS برای `app.disciplino.ir`؛ CORS و vhost طبق `docs/LANDING.md` / `deploy/README.md`.
+2. گذاشتن `disiplino.apk` و ZIP اکستنشن در `frontend/landing/download/` و rebuild فرانت.
+3. نصب JDK 21 و Android SDK روی ماشین build و E2E روی گوشی واقعی.
+4. Load unpacked اکستنشن با `APP_URL=https://app.disciplino.ir`؛ سپس ZIP در Chrome Web Store.
 5. iOS بومی (APNs) فقط با Mac و حساب اپل؛ تا آن زمان PWA مسیر آیفون است.
 
 ## معیار کیفیت هر تغییر

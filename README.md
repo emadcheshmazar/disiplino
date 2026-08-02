@@ -1,6 +1,6 @@
 # Disiplino
 
-Disiplino is a Persian-first, mobile-first app for managing today. One static Next.js frontend is packaged as a web/PWA build, an Android APK and a Chrome Manifest V3 extension. The product and technical source of truth live in [docs/README.md](docs/README.md).
+Disiplino is a Persian-first, mobile-first app for managing today. One static Next.js frontend is packaged as a web/PWA build and an Android APK; a separate Chrome Manifest V3 popup extension talks to the same API. The product and technical source of truth live in [docs/README.md](docs/README.md).
 
 ## Implemented status
 
@@ -32,9 +32,12 @@ For a signed release, set the four `DISIPLINO_KEY*` variables documented in [`do
 
 ## Chrome extension
 
+Lightweight toolbar popup (Today + create task + sync). Full steps: [`docs/RELEASE-EXTENSION.md`](docs/RELEASE-EXTENSION.md).
+
 ```powershell
 Set-Location frontend
-$env:NEXT_PUBLIC_API_BASE_URL = "https://api.example.com/api/v1"
+$env:NEXT_PUBLIC_API_BASE_URL = "https://disciplino.ir/api/v1"
+$env:NEXT_PUBLIC_APP_URL = "https://app.disciplino.ir"
 npm run build:extension
 ```
 
@@ -44,6 +47,8 @@ Outputs:
 - Chrome Web Store ZIP: `dist/disiplino-chrome-extension.zip`
 
 For local testing, open `chrome://extensions`, enable Developer mode and choose **Load unpacked**.
+
+Marketing landing (local preview): `npm run landing` → http://localhost:3100. Production: `https://disciplino.ir` (app at `https://app.disciplino.ir`). See [`docs/LANDING.md`](docs/LANDING.md).
 
 ## Run with Docker
 

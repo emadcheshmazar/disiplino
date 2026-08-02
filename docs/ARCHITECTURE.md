@@ -26,7 +26,7 @@
 | دادهٔ کلاینت آفلاین | Dexie (`disiplino-domain`) + outbox | منبع حقیقت زمان اجرا روی دستگاه؛ sync با سرور |
 | i18n و theme | catalog محلی frontend + preference دستگاه | پشتیبانی فارسی RTL و انگلیسی LTR بدون ترجمه‌کردن داده‌ی کاربر |
 | APK | Capacitor Android (`webDir: out`) | همان static export داخل WebView؛ FCM برای push نیتیو |
-| Chrome Extension | Manifest V3 روی static export | همان UI و IndexedDB؛ بسته‌بندی CSP-safe و مجوز محدود به origin سرویس API |
+| Chrome Extension | Manifest V3 popup سبک (`frontend/extension`) | ورود با همان حساب، Today + ساخت تسک، REST مستقیم به API؛ سینک از طریق سرور با وب/APK |
 | Redis | خارج از MVP | فقط در صورت نیاز اثبات‌شده به صف اعلان یا job پس‌زمینه |
 
 نسخه‌های دقیق در فاز ۰ پس از بررسی سازگاری انتخاب و در lockfile ثبت می‌شوند.
@@ -35,8 +35,9 @@
 
 ```mermaid
 flowchart LR
-  U["کاربر: وب / PWA / APK / Chrome Extension"] --> F["Next.js Frontend"]
-  F -->|"HTTPS / REST"| A["FastAPI Backend"]
+  U["کاربر: وب / PWA / APK"] --> F["Next.js Frontend"]
+  E["Chrome Extension popup"] -->|"HTTPS / REST"| A["FastAPI Backend"]
+  F -->|"HTTPS / REST"| A
   A --> P[("PostgreSQL")]
   A --> M[("Media Volume / Object Storage")]
   A -. "فقط در صورت نیاز" .-> R[("Redis + Worker")]
@@ -47,9 +48,11 @@ flowchart LR
 
 `docker compose` در MVP سه سرویس دارد:
 
-- `frontend`: Next.js و PWA؛ منبع مشترک APK و Chrome Extension
+- `frontend`: Next.js/PWA (روی `app.disciplino.ir`) به‌همراه لندینگ استاتیک (`frontend/landing` روی `disciplino.ir`)؛ اکستنشن کروم بستهٔ جدا در `frontend/extension`
 - `backend`: FastAPI و منطق محصول
 - `db`: PostgreSQL
+
+دامنه‌ها: لندینگ و دانلود روی `disciplino.ir`؛ وب‌اپ روی `app.disciplino.ir`؛ جزئیات در `docs/LANDING.md`.
 
 volumeهای دائمی:
 
@@ -79,6 +82,7 @@ API router → application use case → domain rule → repository port → infr
 | `media` | اعتبارسنجی و decode کردن data URL عکس | ذخیره‌سازی و مالکیت فایل با ماژول صاحب داده است |
 | `reports` | query مرور هفتگی | فقط aggregate کوتاه، بدون analytics store |
 | `notifications` | settings، reminder rules، scheduled reminders، push subscriptions و dispatch | یادآور را از لنگر Task/Habit/Goal می‌سازد؛ متن ترجمه‌شده نمی‌سازد |
+| `feedback` | FeatureRequest عمومی از لندینگ | بدون auth؛ فقط intake |
 | `identity` | Profile ناشناس، token نصب و مهاجرت آینده به حساب واقعی | در MVP ثبت‌نام ندارد؛ فقط مالکیت داده‌ی همان نصب را مشخص می‌کند |
 
 `Inbox` یک ماژول یا جدول مستقل نیست؛ query و stateی از Task است که TaskOccurrence فعال ندارد. این انتخاب، دو مدل Task و دو مسیر CRUD ایجاد نمی‌کند.

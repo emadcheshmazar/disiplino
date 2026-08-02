@@ -16,6 +16,36 @@
 - کار/ریسک بعدی:
 ```
 
+## 2026-08-02 — لندینگ مارکتینگ روی دامنه اصلی و اپ روی app.
+
+- فاز: ۵
+- درخواست/هدف: لندینگ معرفی محصول روی `disciplino.ir` با CTA به وب‌اپ، بخش درخواست ویژگی، دانلود اکستنشن+راهنما، دانلود APK؛ انتقال اپ به `app.disciplino.ir`.
+- تغییر انجام‌شده:
+  - سایت استاتیک `frontend/landing/` (هیرو برند، Today mock، دانلود، فرم feature request).
+  - nginx فرانت بر اساس `Host`: لندینگ روی `disciplino.ir`، اپ روی `app.disciplino.ir`؛ `/api/` روی هر دو؛ `/download/` از docroot لندینگ.
+  - host nginx و bootstrap برای `app.disciplino.ir`؛ CORS نمونه با ساب‌دامین اپ.
+  - `POST /api/v1/feature-requests` + جدول `feature_requests` + تست.
+  - پیش‌فرض `NEXT_PUBLIC_APP_URL` اکستنشن → `https://app.disciplino.ir`؛ داک `LANDING.md`.
+- تصمیم‌ها و دلیل: لندینگ جدا از Next export تا Capacitor/`out` دست‌نخورده بماند؛ نصب اتوماتیک اکستنشن فقط از Chrome Web Store ممکن است پس راهنمای Load unpacked روی لندینگ است.
+- اعتبارسنجی: `pytest tests/test_feature_requests.py` پاس.
+- مستندات به‌روزشده: `LANDING.md`, `deploy/README.md`, `PROJECT-STATE.md`, `CURRENT-STRUCTURE.md`, READMEها، `AI-HISTORY.md`.
+- کار/ریسک بعدی: DNS+TLS برای `app.`، کپی APK/ZIP به `landing/download/`، rebuild/deploy، smoke لندینگ و اپ.
+
+## 2026-08-01 — اکستنشن کروم popup سبک با سینک حساب
+
+- فاز: ۵
+- درخواست/هدف: اکستنشن تمیز با dropdown popup شامل Today، ایجاد تسک، باز کردن اپ در تب جدید، و سینک با وب/APK وقتی کاربر لاگین است.
+- تغییر انجام‌شده:
+  - بسته‌بندی قبلی (کل static export Next داخل افزونه) با popup سبک MV3 در `frontend/extension` جایگزین شد.
+  - ورود با `/auth/login` و `X-Disiplino-Profile-Token`؛ Today از REST (`/tasks/today`, `/habits/today`)؛ ساخت/تیک تسک و ثبت عادت مستقیم روی API.
+  - دکمهٔ به‌روزرسانی از سرور در popup؛ دکمهٔ باز کردن `NEXT_PUBLIC_APP_URL` در تب جدید.
+  - `build-extension.mjs` فقط همین بسته را می‌سازد و config را تزریق می‌کند.
+  - راهنمای بیرون‌کد: `docs/RELEASE-EXTENSION.md`.
+- تصمیم‌ها و دلیل: popup باید فوری و سبک باشد؛ سینک چنددستگاهی از قبل با profile access tokens روی سرور پشتیبانی می‌شود؛ Dexie داخل افزونه لازم نیست.
+- اعتبارسنجی: `npm run build:extension` با API مطلق؛ manifest دارای `default_popup`.
+- مستندات به‌روزشده: `RELEASE-EXTENSION.md`, `ARCHITECTURE.md`, `PROJECT-STATE.md`, `CURRENT-STRUCTURE.md`, READMEها، `AI-HISTORY.md`.
+- کار/ریسک بعدی: Load unpacked روی Chrome واقعی و smoke تست سینک دوطرفه با وب/APK.
+
 ## 2026-07-31 — pipeline مشترک PWA، APK و Chrome Extension
 
 - فاز: ۵

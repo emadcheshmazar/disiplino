@@ -5,19 +5,22 @@
 ```text
 C:\emad\disiplino\
 ├── frontend/                         # Next.js 16 + TypeScript + Tailwind CSS
+│   ├── landing/                       # لندینگ مارکتینگ (disciplino.ir)
+│   │   ├── index.html / styles.css / main.js
+│   │   └── download/                  # APK و ZIP اکستنشن برای سرو عمومی
 │   ├── public/
 │   │   ├── manifest.webmanifest       # Web App Manifest نصب‌پذیر
 │   │   ├── sw.js                      # Service Worker دست‌نویس (push، actions، صف آفلاین)
 │   │   ├── icon-192.png
 │   │   └── icon-512.png
-│   ├── extension/background.js        # action افزونهٔ Chrome Manifest V3
+│   ├── extension/                     # popup سبک Chrome MV3 (Today + create + sync)
 │   ├── scripts/prepare-pwa.mjs        # تزریق chunkها و hash نسخه به cache شل
 │   ├── scripts/build-mobile.mjs       # static build + Capacitor sync
 │   ├── scripts/build-apk.mjs          # APK debug/release و امضای env-based
-│   ├── scripts/build-extension.mjs    # Manifest V3، CSP transform و ZIP فروشگاه
+│   ├── scripts/build-extension.mjs    # بسته‌بندی popup MV3 و ZIP فروشگاه
 │   ├── src/app/layout.tsx             # metadata، manifest، theme-color، زبان فارسی و RTL
 │   ├── src/app/globals.css            # semantic tokenها، نوار پایین، توست، چیپ یادآور و کارت
-│   ├── src/app/page.tsx               # composition صفحه‌ی نخست
+│   ├── src/app/page.tsx               # composition صفحه‌ی نخست (وب‌اپ روی app.)
 │   ├── src/features/identity/         # API client، token storage و onboarding نام‌محور
 │   ├── src/features/preferences/       # ترجمه fa/en، direction و preference تم محلی
 │   ├── src/features/tasks/             # API client Task، Subtask، Label، Undo، uncomplete و archive
@@ -34,10 +37,13 @@ C:\emad\disiplino\
 │   ├── src/features/workspace/         # صفحه‌های Today/Habits/Goals/Calendar/Profile، Details و توست
 │   ├── next.config.ts                 # output: "export" برای PWA/Capacitor/Extension
 │   ├── package.json                    # وابستگی‌ها و فرمان‌های build هر سه کلاینت
-│   ├── Dockerfile                     # image production مستقل frontend
+│   ├── nginx.conf                      # Host-based: landing vs app + /api/ proxy
+│   ├── Dockerfile                     # image production: out + landing
 │   └── package-lock.json              # lockfile وابستگی‌های Node
 ├── backend/                           # FastAPI + Python 3.13
 │   ├── app/main.py                    # factory اپ، lifespan scheduler و CORS
+│   ├── app/modules/feedback/          # درخواست ویژگی عمومی از لندینگ
+│   ├── app/api/routes/feature_requests.py
 │   ├── app/api/router.py              # تجمیع routeهای API versioned
 │   ├── app/api/routes/health.py       # `GET /api/v1/health`
 │   ├── app/api/routes/profiles.py     # bootstrap، me و ویرایش نام Profile

@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.routes.auth import router as auth_router
 from app.api.routes.calendar import router as calendar_router
 from app.api.routes.daily_journal import router as daily_journal_router
+from app.api.routes.feature_requests import router as feature_requests_router
 from app.api.routes.goals import router as goals_router
 from app.api.routes.habits import router as habits_router
 from app.api.routes.health import router as health_router
@@ -26,3 +27,6 @@ api_router.include_router(daily_journal_router, prefix="/daily-entries", tags=["
 api_router.include_router(notifications_router, prefix="/notifications", tags=["notifications"])
 api_router.include_router(sync_router, prefix="/sync", tags=["sync"])
 api_router.include_router(tasks_router, prefix="/tasks", tags=["tasks"])
+api_router.include_router(
+    feature_requests_router, prefix="/feature-requests", tags=["feature-requests"]
+)

@@ -16,6 +16,8 @@ FROM nginx:1.27-alpine AS runner
 
 COPY --chown=nginx:nginx nginx.conf /etc/nginx/conf.d/default.conf
 COPY --chown=nginx:nginx --from=builder /app/out /usr/share/nginx/html
+COPY --chown=nginx:nginx landing /usr/share/nginx/landing
+COPY --chown=nginx:nginx public/icon-192.png /usr/share/nginx/landing/brand-icon-192.png
 
 USER nginx
 

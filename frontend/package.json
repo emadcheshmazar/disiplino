@@ -15,6 +15,7 @@
     "build:apk:release:prod": "node ./scripts/build-apk-release-prod.mjs",
     "create:keystore": "node ./scripts/create-release-keystore.mjs",
     "build:extension": "node ./scripts/build-extension.mjs",
+    "landing": "npx --yes serve landing -l 3100",
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android"
   },

@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 # Imported for their side effect: every model must be registered before the
 # schema is created, exactly as `migrations/env.py` does it.
 import app.modules.daily_journal.models  # noqa: F401
+import app.modules.feedback.models  # noqa: F401
 import app.modules.goals.models  # noqa: F401
 import app.modules.habits.models  # noqa: F401
 import app.modules.identity.models  # noqa: F401
