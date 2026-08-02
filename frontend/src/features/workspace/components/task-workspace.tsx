@@ -17,6 +17,8 @@ import {
   getReviewTasks,
   getTodayTasks,
   planTaskToday,
+  postponeTask,
+  promoteSubtaskToTask,
   resolveReviewTask,
   rolloverTasks,
   uncompleteTask,
@@ -39,6 +41,7 @@ import { useDueReminders } from "@/features/notifications/lib/use-due-reminders"
 import { useAppPreferences } from "@/features/preferences/preferences-provider";
 import { JalaliDatePicker } from "@/features/calendar/components/jalali-date-picker";
 import { formatJalaliDay, formatJalaliShort, todayIsoDay } from "@/features/calendar/lib/jalali";
+import { addDaysIso } from "@/features/storage/lib/date-iso";
 import { CalendarHistory } from "@/features/workspace/components/calendar-history";
 import { GoalsSection } from "@/features/workspace/components/goal-sections";
 import { HabitsPage } from "@/features/workspace/components/habits-page";
@@ -104,6 +107,15 @@ function PriorityIcon({ priority }: Readonly<{ priority: TaskPriority }>) {
   );
 }
 
+function TomorrowIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="5" width="16" height="15" rx="2" />
+      <path d="M8 3.5v3M16 3.5v3M4 10h16M12 14h4" />
+    </svg>
+  );
+}
+
 interface TaskRowProps {
   task: Task;
   isToday: boolean;
@@ -113,10 +125,11 @@ interface TaskRowProps {
   onUncheck: (task: Task) => void;
   onDetails: (task: Task) => void;
   onArchive: (task: Task) => void;
+  onMoveTomorrow?: (task: Task) => void;
   onDelete: (task: Task) => void;
 }
 
-function TaskRow({ task, isToday, isBusy, imageUrl, onAction, onUncheck, onDetails, onArchive, onDelete }: Readonly<TaskRowProps>) {
+function TaskRow({ task, isToday, isBusy, imageUrl, onAction, onUncheck, onDetails, onArchive, onMoveTomorrow, onDelete }: Readonly<TaskRowProps>) {
   const { t } = useAppPreferences();
   const isCompleted = (task.occurrence_status ?? task.status) === "completed";
   const checkLabel = isCompleted ? t("uncheck") : isToday ? t("complete") : t("planToday");
@@ -156,6 +169,11 @@ function TaskRow({ task, isToday, isBusy, imageUrl, onAction, onUncheck, onDetai
         </span>
       </button>
       <div className="task-row__actions">
+        {isToday && !isCompleted && onMoveTomorrow ? (
+          <button className="task-row__icon" type="button" onClick={() => onMoveTomorrow(task)} disabled={isBusy} aria-label={t("moveToTomorrow")} title={t("moveToTomorrow")}>
+            <TomorrowIcon />
+          </button>
+        ) : null}
         <button className="task-row__icon" type="button" onClick={() => onDetails(task)} disabled={isBusy} aria-label={t("details")}>⋯</button>
         <button className="task-row__icon" type="button" onClick={() => onArchive(task)} disabled={isBusy} aria-label={t("archiveTask")} title={t("archiveTask")}>
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -176,11 +194,12 @@ interface TaskGroupsProps {
   onUncheck: (task: Task) => void;
   onDetails: (task: Task) => void;
   onArchive: (task: Task) => void;
+  onMoveTomorrow: (task: Task) => void;
   onDelete: (task: Task) => void;
 }
 
 /** Today is read frog first, then important, then the rest. */
-function TaskGroups({ tasks, isBusy, onComplete, onUncheck, onDetails, onArchive, onDelete }: Readonly<TaskGroupsProps>) {
+function TaskGroups({ tasks, isBusy, onComplete, onUncheck, onDetails, onArchive, onMoveTomorrow, onDelete }: Readonly<TaskGroupsProps>) {
   const { t } = useAppPreferences();
   const imageUrls = useTaskImages(tasks);
   return (
@@ -207,6 +226,7 @@ function TaskGroups({ tasks, isBusy, onComplete, onUncheck, onDetails, onArchive
                   onUncheck={onUncheck}
                   onDetails={onDetails}
                   onArchive={onArchive}
+                  onMoveTomorrow={onMoveTomorrow}
                   onDelete={onDelete}
                 />
               ))}
@@ -228,11 +248,13 @@ interface TaskDetailsSheetProps {
   onClose: () => void;
   onSave: (draft: TaskDraft, subtasks: string[]) => Promise<void>;
   onTaskChange: (task: Task) => void;
+  onPromoteSubtask?: (task: Task, subtask: Subtask) => void;
+  onMoveTomorrow?: (task: Task) => void;
   onLabelsChange: () => Promise<void>;
   onError: (message: string) => void;
 }
 
-function TaskDetailsSheet({ task, backlogItem, today, labels, isBusy, onClose, onSave, onTaskChange, onLabelsChange, onError }: Readonly<TaskDetailsSheetProps>) {
+function TaskDetailsSheet({ task, backlogItem, today, labels, isBusy, onClose, onSave, onTaskChange, onPromoteSubtask, onMoveTomorrow, onLabelsChange, onError }: Readonly<TaskDetailsSheetProps>) {
   const { locale, t } = useAppPreferences();
   const [draft, setDraft] = useState(() => taskDraft(task ?? backlogItem, today));
   const [newSubtask, setNewSubtask] = useState("");
@@ -241,6 +263,10 @@ function TaskDetailsSheet({ task, backlogItem, today, labels, isBusy, onClose, o
   const [newLabelColor, setNewLabelColor] = useState("#7C5CFC");
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(Boolean(task));
   const isRecurring = draft.recurrenceSchedule !== null;
+  const canMoveTomorrow =
+    Boolean(task && onMoveTomorrow) &&
+    (task?.occurrence_status ?? task?.status) !== "completed" &&
+    (task?.occurrence_day ?? today) === today;
 
   function toggleLabel(labelId: string) {
     setDraft((current) => ({ ...current, labelIds: current.labelIds.includes(labelId) ? current.labelIds.filter((id) => id !== labelId) : [...current.labelIds, labelId] }));
@@ -307,10 +333,109 @@ function TaskDetailsSheet({ task, backlogItem, today, labels, isBusy, onClose, o
       <fieldset><legend>{t("labels")}</legend><div className="label-picker">{labels.map((label) => <button key={label.id} type="button" className={draft.labelIds.includes(label.id) ? "is-selected" : undefined} onClick={() => toggleLabel(label.id)}><span style={{ background: label.color }} />{label.title}</button>)}</div>
         <div className="inline-add-form"><input value={newLabelTitle} onChange={(event) => setNewLabelTitle(event.target.value)} placeholder={t("labelNamePlaceholder")} maxLength={48} /><input className="color-input" value={newLabelColor} onChange={(event) => setNewLabelColor(event.target.value)} aria-label={t("labelColor")} type="color" /><button type="button" onClick={() => void handleAddLabel()} disabled={!newLabelTitle.trim() || isBusy}>{t("addLabel")}</button></div>
       </fieldset>
-      {isRecurring && !task ? null : <fieldset><legend>{t("subtasks")}</legend>{task ? <><ul className="subtask-list">{task.subtasks.map((subtask) => <li key={subtask.id}><button className={`subtask-check ${subtask.completed_at ? "is-completed" : ""}`} type="button" disabled={isBusy} onClick={() => void changeSubtask(subtask, !subtask.completed_at)}>{subtask.completed_at ? "✓" : ""}</button><span>{subtask.title}</span><button className="text-button text-button--danger" type="button" disabled={isBusy} onClick={() => void removeExistingSubtask(subtask)} aria-label={t("delete")}>×</button></li>)}</ul><div className="inline-add-form"><input value={newSubtask} onChange={(event) => setNewSubtask(event.target.value)} placeholder={t("subtaskPlaceholder")} maxLength={160} /><button type="button" onClick={() => void addExistingSubtask()} disabled={!newSubtask.trim() || isBusy}>{t("addSubtask")}</button></div></> : <><ul className="subtask-list">{draftSubtasks.map((title, index) => <li key={`${title}-${index}`}><span>{title}</span><button className="text-button text-button--danger" type="button" onClick={() => setDraftSubtasks((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={t("delete")}>×</button></li>)}</ul><div className="inline-add-form"><input value={newSubtask} onChange={(event) => setNewSubtask(event.target.value)} placeholder={t("subtaskPlaceholder")} maxLength={160} /><button type="button" onClick={() => { if (newSubtask.trim()) { setDraftSubtasks((current) => [...current, newSubtask.trim()]); setNewSubtask(""); } }} disabled={!newSubtask.trim()}>{t("addSubtask")}</button></div></>}</fieldset>}
+      {isRecurring && !task ? null : (
+        <fieldset>
+          <legend>{t("subtasks")}</legend>
+          {task ? (
+            <>
+              <ul className="subtask-list">
+                {task.subtasks.map((subtask) => (
+                  <li key={subtask.id}>
+                    <button
+                      className={`subtask-check ${subtask.completed_at ? "is-completed" : ""}`}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void changeSubtask(subtask, !subtask.completed_at)}
+                    >
+                      {subtask.completed_at ? "✓" : ""}
+                    </button>
+                    <span>{subtask.title}</span>
+                    {onPromoteSubtask ? (
+                      <button
+                        className="text-button"
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => onPromoteSubtask(task, subtask)}
+                      >
+                        {t("promoteSubtask")}
+                      </button>
+                    ) : null}
+                    <button
+                      className="text-button text-button--danger"
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void removeExistingSubtask(subtask)}
+                      aria-label={t("delete")}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="inline-add-form">
+                <input
+                  value={newSubtask}
+                  onChange={(event) => setNewSubtask(event.target.value)}
+                  placeholder={t("subtaskPlaceholder")}
+                  maxLength={160}
+                />
+                <button type="button" onClick={() => void addExistingSubtask()} disabled={!newSubtask.trim() || isBusy}>
+                  {t("addSubtask")}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <ul className="subtask-list">
+                {draftSubtasks.map((title, index) => (
+                  <li key={`${title}-${index}`}>
+                    <span>{title}</span>
+                    <button
+                      className="text-button text-button--danger"
+                      type="button"
+                      onClick={() => setDraftSubtasks((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                      aria-label={t("delete")}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="inline-add-form">
+                <input
+                  value={newSubtask}
+                  onChange={(event) => setNewSubtask(event.target.value)}
+                  placeholder={t("subtaskPlaceholder")}
+                  maxLength={160}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (newSubtask.trim()) {
+                      setDraftSubtasks((current) => [...current, newSubtask.trim()]);
+                      setNewSubtask("");
+                    }
+                  }}
+                  disabled={!newSubtask.trim()}
+                >
+                  {t("addSubtask")}
+                </button>
+              </div>
+            </>
+          )}
+        </fieldset>
+      )}
       </div> : null}
       {isAdvancedOpen && !isRecurring && draft.day && draft.day !== today ? <p className="field-hint field-hint--accent">{t("scheduledFor", { date: formatJalaliShort(draft.day, locale) })}</p> : null}
-      <div className="task-sheet__footer"><button className="secondary-button" type="button" onClick={onClose}>{t("cancel")}</button><button className="primary-button" type="submit" disabled={isBusy || !draft.title.trim()}>{isBusy ? t("saving") : t("save")}</button></div>
+      <div className="task-sheet__footer">
+        {canMoveTomorrow && task && onMoveTomorrow ? (
+          <button className="secondary-button" type="button" disabled={isBusy} onClick={() => onMoveTomorrow(task)}>
+            {t("moveToTomorrow")}
+          </button>
+        ) : null}
+        <button className="secondary-button" type="button" onClick={onClose}>{t("cancel")}</button>
+        <button className="primary-button" type="submit" disabled={isBusy || !draft.title.trim()}>{isBusy ? t("saving") : t("save")}</button>
+      </div>
     </form>
   </section></div>;
 }
@@ -387,6 +512,29 @@ export function TaskWorkspace({
       removeTask(task.id);
       setSelectedTask(undefined);
       showToast({ tone: "info", message: t("taskArchived") });
+    });
+  }
+  async function handleMoveTomorrow(task: Task) {
+    if (!window.confirm(t("moveToTomorrowConfirm"))) return;
+    const token = loadProfileToken();
+    if (!token) return;
+    const tomorrow = addDaysIso(today, 1);
+    await runTaskAction(async () => {
+      await postponeTask(token, task.id, today, tomorrow, task.occurrence_id);
+      removeTask(task.id);
+      setSelectedTask(undefined);
+      notify(t("taskMovedToTomorrow"));
+    });
+  }
+  async function handlePromoteSubtask(task: Task, subtask: Subtask) {
+    if (!window.confirm(t("promoteSubtaskConfirm"))) return;
+    const token = loadProfileToken();
+    if (!token) return;
+    await runTaskAction(async () => {
+      await promoteSubtaskToTask(token, task.id, subtask.id, today);
+      notify(t("subtaskPromoted"));
+      closeSheet();
+      await refreshWorkspace();
     });
   }
   async function handleDelete(task: Task) {
@@ -485,7 +633,7 @@ export function TaskWorkspace({
       : isGoals ? <GoalsSection tasks={todayTasks} habits={habits} onError={notifyGoalError} onNotice={notify} />
       : isProfile ? <ProfilePage profile={currentProfile} onProfileChange={setCurrentProfile} onNotice={notify} onError={notifyError} backlogRevision={backlogRevision} onConvertBacklogItem={(item) => { setSelectedTask(undefined); setIsNewDetailsOpen(false); setBacklogItem(item); }} onLoggedOut={onLoggedOut} onRefetched={refreshWorkspace} />
       : <TodayPage day={today} isLoading={isLoading} tasks={todayTasks} onError={notifyHabitError} onJournalError={notifyJournalError} onNotice={notify}>
-        <TaskGroups tasks={todayTasks} isBusy={isMutating} onComplete={handleComplete} onUncheck={handleUncheck} onDetails={setSelectedTask} onArchive={handleArchive} onDelete={handleDelete} />
+        <TaskGroups tasks={todayTasks} isBusy={isMutating} onComplete={handleComplete} onUncheck={handleUncheck} onDetails={setSelectedTask} onArchive={handleArchive} onMoveTomorrow={handleMoveTomorrow} onDelete={handleDelete} />
       </TodayPage>}
     <ToastStack toasts={toasts} onDismiss={dismissToast} />
     {dueReminders.active ? (
@@ -499,6 +647,6 @@ export function TaskWorkspace({
         />
       </div>
     ) : null}
-    {openDetails ? <TaskDetailsSheet key={selectedTask?.id ?? backlogItem?.id ?? "new"} task={selectedTask} backlogItem={backlogItem} today={today} labels={labels} isBusy={isMutating} onClose={closeSheet} onSave={saveDetails} onTaskChange={replaceTask} onLabelsChange={async () => { const token = loadProfileToken(); if (token) setLabels(await getLabels(token)); }} onError={notifyError} /> : null}
+    {openDetails ? <TaskDetailsSheet key={selectedTask?.id ?? backlogItem?.id ?? "new"} task={selectedTask} backlogItem={backlogItem} today={today} labels={labels} isBusy={isMutating} onClose={closeSheet} onSave={saveDetails} onTaskChange={replaceTask} onPromoteSubtask={handlePromoteSubtask} onMoveTomorrow={handleMoveTomorrow} onLabelsChange={async () => { const token = loadProfileToken(); if (token) setLabels(await getLabels(token)); }} onError={notifyError} /> : null}
   </main>;
 }

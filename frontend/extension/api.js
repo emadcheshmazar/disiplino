@@ -16,6 +16,16 @@ function todayIso() {
   return `${year}-${month}-${day}`;
 }
 
+function addDaysIso(isoDay, days) {
+  const [year, month, day] = isoDay.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCDate(date.getUTCDate() + days);
+  const nextYear = date.getUTCFullYear();
+  const nextMonth = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const nextDay = String(date.getUTCDate()).padStart(2, "0");
+  return `${nextYear}-${nextMonth}-${nextDay}`;
+}
+
 async function parseError(response) {
   const body = await response.json().catch(() => ({}));
   const detail = body?.detail;
@@ -70,11 +80,12 @@ export async function fetchToday(token) {
     token,
     body: { today: day },
   }).catch(() => null);
-  const [tasks, habits] = await Promise.all([
+  const [tasks, habits, labels] = await Promise.all([
     request(`/tasks/today?day=${encodeURIComponent(day)}`, { token }),
     request(`/habits/today?day=${encodeURIComponent(day)}`, { token }),
+    request("/labels", { token }),
   ]);
-  return { day, tasks, habits };
+  return { day, tasks, habits, labels };
 }
 
 export function createTask(token, title, priority = "normal") {
@@ -112,6 +123,51 @@ export function uncompleteTask(token, task) {
   });
 }
 
+export function postponeTask(token, task) {
+  const fromDay = todayIso();
+  return request(`/tasks/${task.id}/postpone`, {
+    method: "POST",
+    token,
+    body: {
+      from_day: fromDay,
+      to_day: addDaysIso(fromDay, 1),
+      occurrence_id: task.occurrence_id ?? null,
+    },
+  });
+}
+
+export function updateTaskLabels(token, taskId, labelIds) {
+  return request(`/tasks/${taskId}`, {
+    method: "PATCH",
+    token,
+    body: { label_ids: labelIds },
+  });
+}
+
+export function createLabel(token, title, color = "#7C5CFC") {
+  return request("/labels", {
+    method: "POST",
+    token,
+    body: { title, color },
+  });
+}
+
+export function createSubtask(token, taskId, title) {
+  return request(`/tasks/${taskId}/subtasks`, {
+    method: "POST",
+    token,
+    body: { title },
+  });
+}
+
+export function updateSubtask(token, taskId, subtaskId, isCompleted) {
+  return request(`/tasks/${taskId}/subtasks/${subtaskId}`, {
+    method: "PATCH",
+    token,
+    body: { is_completed: isCompleted },
+  });
+}
+
 export function recordHabit(token, habit, isCompleted, value = null) {
   return request(`/habits/${habit.id}/log`, {
     method: "POST",
@@ -124,4 +180,4 @@ export function recordHabit(token, habit, isCompleted, value = null) {
   });
 }
 
-export { todayIso };
+export { todayIso, addDaysIso };

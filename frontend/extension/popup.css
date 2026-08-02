@@ -203,12 +203,137 @@ select:focus {
 
 .row {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px;
-  align-items: start;
+  gap: 8px;
   padding: 8px 10px;
   border-radius: var(--radius-md);
   background: #f7f8fd;
+}
+
+.task-main {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.task-toggle {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  text-align: start;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  width: 100%;
+}
+
+.task-row.is-open {
+  background: #eef0fb;
+}
+
+.task-panel {
+  display: grid;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border);
+}
+
+.panel-block {
+  display: grid;
+  gap: 6px;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: #fff;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.chip.is-selected {
+  border-color: var(--color-primary);
+  background: rgb(124 92 252 / 10%);
+}
+
+.chip-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.inline-row {
+  display: flex;
+  gap: 6px;
+}
+
+.inline-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.inline-row button,
+.panel-action {
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.subtask-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.subtask-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.done-text {
+  text-decoration: line-through;
+  color: var(--color-text-muted);
+}
+
+.panel-action.secondary-btn,
+.secondary-btn.panel-action {
+  background: #fff;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
 }
 
 .row.done .title {

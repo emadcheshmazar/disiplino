@@ -19,6 +19,7 @@ import {
   listReviewPairs,
   listTodayPairs,
   planToday as lifecyclePlanToday,
+  postpone as lifecyclePostpone,
   resolveReview as lifecycleResolveReview,
   rollover as lifecycleRollover,
   softDelete as lifecycleSoftDelete,
@@ -279,6 +280,66 @@ export async function planTaskToday(
     (row) => row.task_id === taskId && row.day === day && row.status === "open",
   );
   return hydrateTask(task, occurrence);
+}
+
+export async function postponeTask(
+  _token: string,
+  taskId: string,
+  fromDay: string,
+  toDay: string,
+  occurrenceId?: string | null,
+): Promise<Task> {
+  const profileId = await requireActiveProfileId();
+  const state = await loadState(profileId);
+  const task = lifecyclePostpone(state, profileId, taskId, fromDay, toDay, occurrenceId);
+  await persistState(state, [task.id]);
+  await enqueueOutbox({
+    action: "tasks.postpone",
+    path: `/tasks/${taskId}/postpone`,
+    method: "POST",
+    body: {
+      from_day: fromDay,
+      to_day: toDay,
+      occurrence_id: occurrenceId ?? undefined,
+    },
+    entityType: "task",
+    entityId: taskId,
+  });
+  const occurrence = [...state.occurrences.values()].find(
+    (row) => row.task_id === taskId && row.day === toDay && row.status === "open",
+  );
+  return hydrateTask(task, occurrence);
+}
+
+export async function promoteSubtaskToTask(
+  token: string,
+  parentTaskId: string,
+  subtaskId: string,
+  day: string,
+): Promise<{ parent: Task; created: Task }> {
+  const profileId = await requireActiveProfileId();
+  const db = getDomainDb();
+  const parent = await db.tasks.get(parentTaskId);
+  const subtask = await db.subtasks.get(subtaskId);
+  if (
+    !parent ||
+    !subtask ||
+    parent.profile_id !== profileId ||
+    subtask.task_id !== parentTaskId ||
+    subtask.deleted_at
+  ) {
+    throw new TaskNotFoundError();
+  }
+  const labelIds = (await labelsForTask(parentTaskId)).map((label) => label.id);
+  const created = await createTask(token, {
+    title: subtask.title,
+    placement: "today",
+    day,
+    priority: parent.priority as TaskPriority,
+    label_ids: labelIds,
+  });
+  const updatedParent = await deleteSubtask(token, parentTaskId, subtaskId);
+  return { parent: updatedParent, created };
 }
 
 export async function completeTask(

@@ -2,12 +2,17 @@ import { APP_URL } from "./config.js";
 import {
   ApiError,
   completeTask,
+  createLabel,
+  createSubtask,
   createTask,
   fetchToday,
   login,
   logout,
+  postponeTask,
   recordHabit,
   uncompleteTask,
+  updateSubtask,
+  updateTaskLabels,
 } from "./api.js";
 import { clearSession, loadSession, saveSession } from "./storage.js";
 
@@ -35,6 +40,10 @@ const els = {
 /** @type {{ profileToken: string, displayName?: string, email?: string } | null} */
 let session = null;
 let busy = false;
+/** @type {string | null} */
+let expandedTaskId = null;
+/** @type {Array<any>} */
+let labelsCache = [];
 
 function setStatus(message, isError = false) {
   els.statusLine.textContent = message ?? "";
@@ -65,22 +74,36 @@ function priorityLabel(priority) {
   return "عادی";
 }
 
+function taskLabelIds(task) {
+  return (task.labels ?? []).map((label) => label.id);
+}
+
 function renderTasks(tasks) {
   els.taskList.replaceChildren();
   els.tasksEmpty.hidden = tasks.length > 0;
   for (const task of tasks) {
+    const done = isTaskDone(task);
+    const expanded = expandedTaskId === task.id;
     const li = document.createElement("li");
-    li.className = `row${isTaskDone(task) ? " done" : ""}`;
+    li.className = `row task-row${done ? " done" : ""}${expanded ? " is-open" : ""}`;
+
+    const main = document.createElement("div");
+    main.className = "task-main";
 
     const check = document.createElement("input");
     check.type = "checkbox";
     check.className = "check";
-    check.checked = isTaskDone(task);
+    check.checked = done;
+    check.addEventListener("click", (event) => event.stopPropagation());
     check.addEventListener("change", () => {
       void onToggleTask(task, check.checked);
     });
 
-    const body = document.createElement("div");
+    const body = document.createElement("button");
+    body.type = "button";
+    body.className = "task-toggle";
+    body.setAttribute("aria-expanded", expanded ? "true" : "false");
+
     const title = document.createElement("p");
     title.className = "title";
     const dot = document.createElement("span");
@@ -89,12 +112,130 @@ function renderTasks(tasks) {
 
     const meta = document.createElement("p");
     meta.className = "meta";
-    meta.textContent = priorityLabel(task.priority || "normal");
+    const labelNames = (task.labels ?? []).map((label) => label.title).join(" · ");
+    const subCount = Array.isArray(task.subtasks) ? task.subtasks.length : 0;
+    meta.textContent = [priorityLabel(task.priority || "normal"), labelNames, subCount ? `${subCount} ساب‌تسک` : ""]
+      .filter(Boolean)
+      .join(" · ");
 
     body.append(title, meta);
-    li.append(check, body);
+    body.addEventListener("click", () => {
+      expandedTaskId = expanded ? null : task.id;
+      renderTasks(tasks);
+    });
+
+    main.append(check, body);
+    li.append(main);
+
+    if (expanded) {
+      li.append(buildTaskPanel(task));
+    }
+
     els.taskList.append(li);
   }
+}
+
+function buildTaskPanel(task) {
+  const panel = document.createElement("div");
+  panel.className = "task-panel";
+  const done = isTaskDone(task);
+
+  const labelsBlock = document.createElement("div");
+  labelsBlock.className = "panel-block";
+  const labelsTitle = document.createElement("p");
+  labelsTitle.className = "panel-title";
+  labelsTitle.textContent = "لیبل‌ها";
+  const labelRow = document.createElement("div");
+  labelRow.className = "chip-row";
+  const selected = new Set(taskLabelIds(task));
+  for (const label of labelsCache) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `chip${selected.has(label.id) ? " is-selected" : ""}`;
+    chip.disabled = busy || done;
+    const swatch = document.createElement("span");
+    swatch.className = "chip-swatch";
+    swatch.style.background = label.color;
+    chip.append(swatch, document.createTextNode(label.title));
+    chip.addEventListener("click", () => {
+      const next = new Set(selected);
+      if (next.has(label.id)) next.delete(label.id);
+      else next.add(label.id);
+      void onUpdateLabels(task, [...next]);
+    });
+    labelRow.append(chip);
+  }
+  const addLabel = document.createElement("div");
+  addLabel.className = "inline-row";
+  const labelInput = document.createElement("input");
+  labelInput.type = "text";
+  labelInput.maxLength = 48;
+  labelInput.placeholder = "لیبل جدید…";
+  const labelAddBtn = document.createElement("button");
+  labelAddBtn.type = "button";
+  labelAddBtn.textContent = "افزودن";
+  labelAddBtn.addEventListener("click", () => {
+    const title = labelInput.value.trim();
+    if (!title) return;
+    void onCreateLabel(task, title);
+  });
+  addLabel.append(labelInput, labelAddBtn);
+  labelsBlock.append(labelsTitle, labelRow, addLabel);
+
+  const subtasksBlock = document.createElement("div");
+  subtasksBlock.className = "panel-block";
+  const subtasksTitle = document.createElement("p");
+  subtasksTitle.className = "panel-title";
+  subtasksTitle.textContent = "ساب‌تسک‌ها";
+  const subList = document.createElement("ul");
+  subList.className = "subtask-list";
+  for (const subtask of task.subtasks ?? []) {
+    const item = document.createElement("li");
+    const subCheck = document.createElement("input");
+    subCheck.type = "checkbox";
+    subCheck.checked = Boolean(subtask.completed_at);
+    subCheck.disabled = busy;
+    subCheck.addEventListener("change", () => {
+      void onToggleSubtask(task, subtask, subCheck.checked);
+    });
+    const text = document.createElement("span");
+    text.textContent = subtask.title;
+    if (subtask.completed_at) text.className = "done-text";
+    item.append(subCheck, text);
+    subList.append(item);
+  }
+  const addSub = document.createElement("div");
+  addSub.className = "inline-row";
+  const subInput = document.createElement("input");
+  subInput.type = "text";
+  subInput.maxLength = 160;
+  subInput.placeholder = "ساب‌تسک جدید…";
+  const subAddBtn = document.createElement("button");
+  subAddBtn.type = "button";
+  subAddBtn.textContent = "افزودن";
+  subAddBtn.addEventListener("click", () => {
+    const title = subInput.value.trim();
+    if (!title) return;
+    void onCreateSubtask(task, title);
+  });
+  addSub.append(subInput, subAddBtn);
+  subtasksBlock.append(subtasksTitle, subList, addSub);
+
+  panel.append(labelsBlock, subtasksBlock);
+
+  if (!done) {
+    const tomorrowBtn = document.createElement("button");
+    tomorrowBtn.type = "button";
+    tomorrowBtn.className = "secondary-btn panel-action";
+    tomorrowBtn.textContent = "انتقال به فردا";
+    tomorrowBtn.disabled = busy;
+    tomorrowBtn.addEventListener("click", () => {
+      void onMoveTomorrow(task);
+    });
+    panel.append(tomorrowBtn);
+  }
+
+  return panel;
 }
 
 function renderHabits(habits) {
@@ -167,6 +308,7 @@ async function loadToday(message = "به‌روز شد.") {
   setStatus("در حال همگام‌سازی…");
   try {
     const data = await fetchToday(session.profileToken);
+    labelsCache = data.labels ?? [];
     renderTasks(data.tasks);
     renderHabits(data.habits);
     els.subtitle.textContent = session.displayName
@@ -209,16 +351,12 @@ function showViews() {
   }
 }
 
-async function onToggleTask(task, shouldComplete) {
+async function runTaskMutation(action, successMessage) {
   if (!session?.profileToken || busy) return;
   setBusy(true);
   try {
-    if (shouldComplete) {
-      await completeTask(session.profileToken, task);
-    } else {
-      await uncompleteTask(session.profileToken, task);
-    }
-    await loadToday("ذخیره و همگام شد.");
+    await action(session.profileToken);
+    await loadToday(successMessage);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "خطا در به‌روزرسانی تسک.", true);
     try {
@@ -229,6 +367,47 @@ async function onToggleTask(task, shouldComplete) {
   } finally {
     setBusy(false);
   }
+}
+
+async function onToggleTask(task, shouldComplete) {
+  await runTaskMutation(async (token) => {
+    if (shouldComplete) await completeTask(token, task);
+    else await uncompleteTask(token, task);
+  }, "ذخیره و همگام شد.");
+}
+
+async function onUpdateLabels(task, labelIds) {
+  await runTaskMutation(async (token) => {
+    await updateTaskLabels(token, task.id, labelIds);
+  }, "لیبل‌ها ذخیره شد.");
+}
+
+async function onCreateLabel(task, title) {
+  await runTaskMutation(async (token) => {
+    const label = await createLabel(token, title);
+    const nextIds = [...new Set([...taskLabelIds(task), label.id])];
+    await updateTaskLabels(token, task.id, nextIds);
+  }, "لیبل اضافه شد.");
+}
+
+async function onToggleSubtask(task, subtask, isCompleted) {
+  await runTaskMutation(async (token) => {
+    await updateSubtask(token, task.id, subtask.id, isCompleted);
+  }, "ساب‌تسک به‌روز شد.");
+}
+
+async function onCreateSubtask(task, title) {
+  await runTaskMutation(async (token) => {
+    await createSubtask(token, task.id, title);
+  }, "ساب‌تسک اضافه شد.");
+}
+
+async function onMoveTomorrow(task) {
+  if (!window.confirm("این تسک به فردا منتقل شود؟")) return;
+  await runTaskMutation(async (token) => {
+    await postponeTask(token, task);
+    if (expandedTaskId === task.id) expandedTaskId = null;
+  }, "به فردا منتقل شد.");
 }
 
 async function onToggleHabit(habit, isCompleted, value = null) {
@@ -257,18 +436,15 @@ els.loginForm.addEventListener("submit", async (event) => {
   try {
     const email = els.emailInput.value.trim();
     const password = els.passwordInput.value;
-    const tokens = await login(email, password);
+    const result = await login(email, password);
     session = {
-      profileToken: tokens.profile_token,
-      accessToken: tokens.access_token,
-      refreshToken: tokens.refresh_token,
-      displayName: tokens.profile?.display_name ?? "",
+      profileToken: result.profile_token,
+      displayName: result.display_name,
       email,
     };
     await saveSession(session);
-    els.passwordInput.value = "";
     showViews();
-    await loadToday("وارد شدی. داده از سرور گرفته شد.");
+    await loadToday("وارد شدی.");
   } catch (error) {
     showLoginError(error instanceof Error ? error.message : "ورود ناموفق بود.");
   } finally {
@@ -283,18 +459,18 @@ els.createForm.addEventListener("submit", async (event) => {
   if (!title) return;
   setBusy(true);
   try {
-    await createTask(session.profileToken, title, els.priorityInput.value || "normal");
+    await createTask(session.profileToken, title, els.priorityInput.value);
     els.titleInput.value = "";
-    await loadToday("تسک ساخته و همگام شد.");
+    await loadToday("تسک اضافه شد.");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "ساخت تسک ناموفق بود.", true);
+    setStatus(error instanceof Error ? error.message : "افزودن تسک ناموفق بود.", true);
   } finally {
     setBusy(false);
   }
 });
 
 els.refreshBtn.addEventListener("click", () => {
-  void refreshToday("به‌روزرسانی از سرور انجام شد.");
+  void refreshToday();
 });
 
 els.logoutBtn.addEventListener("click", async () => {
@@ -307,6 +483,8 @@ els.logoutBtn.addEventListener("click", async () => {
   } finally {
     await clearSession();
     session = null;
+    expandedTaskId = null;
+    labelsCache = [];
     showViews();
     setBusy(false);
   }
@@ -316,19 +494,10 @@ els.openAppBtn.addEventListener("click", () => {
   void chrome.tabs.create({ url: APP_URL });
 });
 
-async function boot() {
+(async () => {
   session = await loadSession();
   showViews();
   if (session?.profileToken) {
-    setBusy(true);
-    try {
-      await loadToday("");
-    } catch {
-      // status already set
-    } finally {
-      setBusy(false);
-    }
+    await refreshToday("آماده است.");
   }
-}
-
-void boot();
+})();

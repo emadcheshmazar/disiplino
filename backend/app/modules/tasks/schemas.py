@@ -79,6 +79,20 @@ class TaskDayRequest(BaseModel):
     occurrence_id: UUID | None = None
 
 
+class PostponeTaskRequest(BaseModel):
+    """Move an open occurrence from one day to another (e.g. today → tomorrow)."""
+
+    from_day: date
+    to_day: date
+    occurrence_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def validate_days(self) -> "PostponeTaskRequest":
+        if self.to_day <= self.from_day:
+            raise ValueError("to_day must be after from_day.")
+        return self
+
+
 class ResolveTaskRequest(BaseModel):
     resolution: TaskResolution
     occurrence_id: UUID | None = None

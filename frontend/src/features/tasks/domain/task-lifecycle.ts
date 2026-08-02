@@ -189,6 +189,71 @@ export function planToday(
   return task;
 }
 
+export function postpone(
+  state: TaskLifecycleState,
+  profileId: string,
+  taskId: string,
+  fromDay: string,
+  toDay: string,
+  occurrenceId?: string | null,
+): TaskRecord {
+  if (toDay <= fromDay) {
+    throw new TaskTransitionError("The target day must be after the current day.");
+  }
+  const task = requireTask(state, profileId, taskId);
+  if (task.archived_at) {
+    throw new TaskTransitionError("An archived task cannot be postponed.");
+  }
+  let occurrence: TaskOccurrenceRecord;
+  if (occurrenceId) {
+    const selected = state.occurrences.get(occurrenceId);
+    if (
+      !selected ||
+      selected.task_id !== task.id ||
+      selected.day !== fromDay ||
+      selected.status !== TaskDayStatus.OPEN
+    ) {
+      throw new TaskTransitionError("Open task occurrence was not found for the selected day.");
+    }
+    occurrence = selected;
+  } else {
+    occurrence = findOpenOccurrence(state, task.id, fromDay);
+  }
+  const openOnTarget = [...state.occurrences.values()].some(
+    (row) => row.task_id === task.id && row.day === toDay && row.status === TaskDayStatus.OPEN,
+  );
+  if (openOnTarget) {
+    throw new TaskTransitionError("Task already has an open occurrence on the target day.");
+  }
+  const closedAt = nowIso();
+  occurrence.status = TaskDayStatus.NOT_NEEDED;
+  occurrence.closed_at = closedAt;
+  let target = getOccurrence(state, task.id, toDay, TaskOccurrenceType.CARRY_OVER);
+  if (target) {
+    target.status = TaskDayStatus.OPEN;
+    target.closed_at = null;
+    target.source_occurrence_id = occurrence.id;
+  } else {
+    target = {
+      id: newId(),
+      task_id: task.id,
+      profile_id: profileId,
+      day: toDay,
+      occurrence_type: TaskOccurrenceType.CARRY_OVER,
+      source_occurrence_id: occurrence.id,
+      status: TaskDayStatus.OPEN,
+      created_at: closedAt,
+      closed_at: null,
+    };
+    state.occurrences.set(target.id, target);
+  }
+  if (task.kind === TaskKind.ONE_OFF) {
+    task.status = TaskStatus.TODAY_OPEN;
+  }
+  task.updated_at = closedAt;
+  return task;
+}
+
 function findOpenOccurrence(
   state: TaskLifecycleState,
   taskId: string,
@@ -578,6 +643,7 @@ export function listTodayPairs(
   return [...state.occurrences.values()]
     .filter((row) => {
       if (row.profile_id !== profileId || row.day !== day) return false;
+      if (row.status !== TaskDayStatus.OPEN && row.status !== TaskDayStatus.COMPLETED) return false;
       const task = state.tasks.get(row.task_id);
       return Boolean(task && !task.deleted_at && !task.archived_at);
     })

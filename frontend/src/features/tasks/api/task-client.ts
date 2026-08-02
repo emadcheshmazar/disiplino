@@ -15,6 +15,8 @@ export {
   getTaskImageDataUrl,
   getTodayTasks,
   planTaskToday,
+  postponeTask,
+  promoteSubtaskToTask,
   resolveReviewTask,
   rolloverTasks,
   unarchiveTask,

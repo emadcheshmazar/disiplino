@@ -23,6 +23,7 @@ from app.modules.tasks.schemas import (
     CreateSubtaskRequest,
     CreateTaskRequest,
     DeleteTaskResponse,
+    PostponeTaskRequest,
     ResolveTaskRequest,
     RolloverRequest,
     RolloverResponse,
@@ -186,6 +187,27 @@ async def plan_task_today(
             profile_id=profile.id,
             task_id=task_id,
             day=payload.day,
+            occurrence_id=payload.occurrence_id,
+        )
+    except TaskDomainError as error:
+        raise task_error_to_http_exception(error) from error
+    return await task_response(notifications, profile.id, task)
+
+
+@router.post("/{task_id}/postpone", response_model=TaskResponse)
+async def postpone_task(
+    task_id: UUID,
+    payload: PostponeTaskRequest,
+    profile: Annotated[Profile, Depends(get_current_profile)],
+    service: Annotated[TaskService, Depends(get_task_service)],
+    notifications: Annotated[NotificationService, Depends(get_notification_service)],
+) -> TaskResponse:
+    try:
+        task = await service.postpone(
+            profile_id=profile.id,
+            task_id=task_id,
+            from_day=payload.from_day,
+            to_day=payload.to_day,
             occurrence_id=payload.occurrence_id,
         )
     except TaskDomainError as error:

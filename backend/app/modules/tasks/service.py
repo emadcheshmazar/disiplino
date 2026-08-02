@@ -185,6 +185,70 @@ class TaskService:
         await self._repository.flush()
         return await self._get_task(profile_id=profile_id, task_id=task.id)
 
+    async def postpone(
+        self,
+        *,
+        profile_id: UUID,
+        task_id: UUID,
+        from_day: date,
+        to_day: date,
+        occurrence_id: UUID | None = None,
+    ) -> Task:
+        """Move an open occurrence from from_day onto to_day (same task)."""
+        if to_day <= from_day:
+            raise TaskTransitionError("The target day must be after the current day.")
+        task = await self._get_task(profile_id=profile_id, task_id=task_id)
+        if task.archived_at is not None:
+            raise TaskTransitionError("An archived task cannot be postponed.")
+        if occurrence_id is None:
+            occurrence = await self._find_open_occurrence(task_id=task.id, day=from_day)
+        else:
+            occurrence = await self._repository.get_occurrence_by_id(
+                profile_id=profile_id, occurrence_id=occurrence_id
+            )
+            if (
+                occurrence is None
+                or occurrence.task_id != task.id
+                or occurrence.day != from_day
+                or occurrence.status != TaskDayStatus.OPEN
+            ):
+                raise TaskTransitionError("Open task occurrence was not found for the selected day.")
+        if occurrence is None:
+            raise TaskTransitionError("Open task occurrence was not found for the selected day.")
+
+        for occurrence_type in (TaskOccurrenceType.CARRY_OVER, TaskOccurrenceType.SCHEDULED):
+            existing_open = await self._repository.get_occurrence(
+                task_id=task.id, day=to_day, occurrence_type=occurrence_type
+            )
+            if existing_open is not None and existing_open.status == TaskDayStatus.OPEN:
+                raise TaskTransitionError("Task already has an open occurrence on the target day.")
+
+        now = datetime.now(UTC)
+        occurrence.status = TaskDayStatus.NOT_NEEDED
+        occurrence.closed_at = now
+        existing_carry = await self._repository.get_occurrence(
+            task_id=task.id, day=to_day, occurrence_type=TaskOccurrenceType.CARRY_OVER
+        )
+        if existing_carry is not None:
+            existing_carry.status = TaskDayStatus.OPEN
+            existing_carry.closed_at = None
+            existing_carry.source_occurrence_id = occurrence.id
+        else:
+            await self._repository.create_occurrence(
+                TaskOccurrence(
+                    profile_id=profile_id,
+                    task_id=task.id,
+                    day=to_day,
+                    occurrence_type=TaskOccurrenceType.CARRY_OVER,
+                    source_occurrence_id=occurrence.id,
+                    status=TaskDayStatus.OPEN,
+                )
+            )
+        if task.kind == TaskKind.ONE_OFF:
+            task.status = TaskStatus.TODAY_OPEN
+        await self._repository.flush()
+        return await self._get_task(profile_id=profile_id, task_id=task.id)
+
     async def complete(
         self, *, profile_id: UUID, task_id: UUID, day: date, occurrence_id: UUID | None = None
     ) -> Task:
