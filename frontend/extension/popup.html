@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>دیسیپلینو</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div>
+          <p class="brand">دیسیپلینو</p>
+          <p id="subtitle" class="subtitle">امروز</p>
+        </div>
+        <div class="topbar-actions">
+          <button id="refresh-btn" class="icon-btn" type="button" title="به‌روزرسانی از سرور" hidden>
+            به‌روز
+          </button>
+          <button id="logout-btn" class="icon-btn ghost" type="button" title="خروج" hidden>
+            خروج
+          </button>
+        </div>
+      </header>
+
+      <section id="login-view" class="panel" hidden>
+        <p class="lead">با همان حساب وب یا اپ وارد شو تا داده‌ها سینک شوند.</p>
+        <form id="login-form" class="stack">
+          <label class="field">
+            <span>ایمیل</span>
+            <input id="email-input" type="email" autocomplete="username" required />
+          </label>
+          <label class="field">
+            <span>رمز عبور</span>
+            <input id="password-input" type="password" autocomplete="current-password" required />
+          </label>
+          <button class="primary-btn" type="submit">ورود</button>
+        </form>
+        <p id="login-error" class="error" hidden></p>
+      </section>
+
+      <section id="main-view" class="panel" hidden>
+        <form id="create-form" class="create-row">
+          <input
+            id="title-input"
+            type="text"
+            maxlength="160"
+            placeholder="تسک جدید برای امروز…"
+            required
+          />
+          <select id="priority-input" aria-label="اولویت">
+            <option value="normal">عادی</option>
+            <option value="important">مهم</option>
+            <option value="frog">قورباغه</option>
+          </select>
+          <button class="primary-btn compact" type="submit">افزودن</button>
+        </form>
+
+        <div id="status-line" class="status" aria-live="polite"></div>
+
+        <section class="block">
+          <h2>تسک‌های امروز</h2>
+          <ul id="task-list" class="list"></ul>
+          <p id="tasks-empty" class="empty" hidden>تسکی برای امروز نیست.</p>
+        </section>
+
+        <section class="block">
+          <h2>عادت‌های امروز</h2>
+          <ul id="habit-list" class="list"></ul>
+          <p id="habits-empty" class="empty" hidden>عادتی برای امروز نیست.</p>
+        </section>
+
+        <button id="open-app-btn" class="secondary-btn" type="button">
+          باز کردن اپ در تب جدید
+        </button>
+      </section>
+    </div>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
